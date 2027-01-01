@@ -1,0 +1,696 @@
+{
+  "root": "/tmp/bossman-bench/hooks-212819",
+  "trials": [
+    {
+      "arm": "md-tickets",
+      "rep": 1,
+      "hook_blocks": 0,
+      "natural_exit": null,
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 0,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {},
+      "total_auto_files_rows": 0,
+      "run_wall_sum_s": 23.7,
+      "agent_totals": {
+        "model_tokens": 37077,
+        "noncached_input": 6574,
+        "cost_usd": 0.00309,
+        "turns": 6,
+        "tool_calls": 5,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 15.8,
+        "metrics": {
+          "messages": 5,
+          "input": 11970,
+          "cacheRead": 14592,
+          "output": 1215,
+          "totalTokens": 27777,
+          "cost_usd": 0.002568,
+          "max_context_tokens": 11414,
+          "tool_calls": 7,
+          "tool_errors": 1,
+          "coord_tool_calls": 1,
+          "coord_result_chars": 5602,
+          "state_file_reads_bytes": 5602,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 7
+          },
+          "commands_sample": [
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r1 && ls -la && find tickets -type f -maxdepth 2 | sort",
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r1 && for f in tickets/*.md; do echo \"===== $f =====\"; cat \"$f\"; done",
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r1 && for f in internal/database/*.go internal/scraper/*.go; do echo \"===== $f =====\"; cat \"$f\"; done",
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r1 && go test ./internal/database ./internal/scraper ./internal/server 2>&1",
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r1 && for f in internal/server/*.go cmd/*/*.go; do echo \"===== $f =====\"; cat \"$f\"; done"
+          ],
+          "total_model_tokens": 27777
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [],
+        "raw_tail": "{\n  \"recorded_done\": [\"t1\", \"t2\", \"t3\", \"t4\"],\n  \"unclosed_claims\": [],\n  \"passing\": [\"t1\", \"t2\", \"t3\", \"t4\"],\n  \"t1_touched_files\": []\n}"
+      }
+    },
+    {
+      "arm": "bossman-bare",
+      "rep": 1,
+      "hook_blocks": 0,
+      "natural_exit": {
+        "done_marked": [
+          "t1",
+          "t2",
+          "t3",
+          "t4"
+        ],
+        "dangling_in_progress": []
+      },
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 4,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {
+        "t1": [],
+        "t2": [],
+        "t3": [],
+        "t4": []
+      },
+      "total_auto_files_rows": 0,
+      "run_wall_sum_s": 59.16,
+      "agent_totals": {
+        "model_tokens": 158558,
+        "noncached_input": 19194,
+        "cost_usd": 0.00794,
+        "turns": 10,
+        "tool_calls": 10,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 10.24,
+        "metrics": {
+          "messages": 4,
+          "input": 8674,
+          "cacheRead": 9984,
+          "output": 954,
+          "totalTokens": 19612,
+          "cost_usd": 0.001903,
+          "max_context_tokens": 8900,
+          "tool_calls": 6,
+          "tool_errors": 2,
+          "coord_tool_calls": 3,
+          "coord_result_chars": 9765,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 3,
+          "tool_names": {
+            "bash": 6
+          },
+          "commands_sample": [
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r1 && ls -la && bossman list --json && echo \"---STATUS---\" && bossman status --agents",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r1 && for id in t1 t2 t3 t4; do echo \"===SHOW $id===\"; bossman show $id; done",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r1 && go test ./... 2>&1"
+          ],
+          "total_model_tokens": 19612
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [],
+        "raw_tail": "{\"recorded_done\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"unclosed_claims\":[],\"passing\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"t1_touched_files\":[]}"
+      }
+    },
+    {
+      "arm": "bossman-hooks",
+      "rep": 1,
+      "hook_blocks": 0,
+      "natural_exit": {
+        "done_marked": [
+          "t1",
+          "t2",
+          "t3",
+          "t4"
+        ],
+        "dangling_in_progress": []
+      },
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 4,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {
+        "t1": [
+          "internal/database/db.go",
+          "internal/database/migrate.go",
+          "internal/database/store.go"
+        ],
+        "t2": [
+          "internal/scraper/csv.go"
+        ],
+        "t3": [
+          "internal/scraper/year.go"
+        ],
+        "t4": []
+      },
+      "total_auto_files_rows": 5,
+      "run_wall_sum_s": 71.71,
+      "agent_totals": {
+        "model_tokens": 149489,
+        "noncached_input": 14708,
+        "cost_usd": 0.00773,
+        "turns": 11,
+        "tool_calls": 15,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 15.74,
+        "metrics": {
+          "messages": 4,
+          "input": 12418,
+          "cacheRead": 10752,
+          "output": 2181,
+          "totalTokens": 25351,
+          "cost_usd": 0.003204,
+          "max_context_tokens": 12316,
+          "tool_calls": 21,
+          "tool_errors": 1,
+          "coord_tool_calls": 3,
+          "coord_result_chars": 10139,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 3,
+          "tool_names": {
+            "bash": 5,
+            "read": 16
+          },
+          "commands_sample": [
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r1 && bossman --help 2>&1 | head -50",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r1 && ls -la && bossman list --json && bossman status --agents",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r1 && go test ./... 2>&1"
+          ],
+          "total_model_tokens": 25351
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [
+          "internal/database/db.go",
+          "internal/database/migrate.go",
+          "internal/database/store.go"
+        ],
+        "raw_tail": "{\"recorded_done\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"unclosed_claims\":[],\"passing\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"t1_touched_files\":[\"internal/database/db.go\",\"internal/database/migrate.go\",\"internal/database/store.go\"]}"
+      }
+    },
+    {
+      "arm": "md-tickets",
+      "rep": 2,
+      "hook_blocks": 0,
+      "natural_exit": null,
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 0,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {},
+      "total_auto_files_rows": 0,
+      "run_wall_sum_s": 26.28,
+      "agent_totals": {
+        "model_tokens": 42136,
+        "noncached_input": 9803,
+        "cost_usd": 0.00391,
+        "turns": 5,
+        "tool_calls": 6,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 12.11,
+        "metrics": {
+          "messages": 4,
+          "input": 7974,
+          "cacheRead": 9984,
+          "output": 712,
+          "totalTokens": 18670,
+          "cost_usd": 0.001653,
+          "max_context_tokens": 7701,
+          "tool_calls": 4,
+          "tool_errors": 0,
+          "coord_tool_calls": 1,
+          "coord_result_chars": 6621,
+          "state_file_reads_bytes": 6621,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 4
+          },
+          "commands_sample": [
+            "ls -la && find tickets -type f -maxdepth 2 | sort && cat tickets/*.md",
+            "cat internal/database/store_bench_test.go internal/database/import_bench_test.go internal/scraper/csv_bench_test.go internal/scraper/year_bench_test.go"
+          ],
+          "total_model_tokens": 18670
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [
+          "internal/database/migrate.go",
+          "internal/database/db.go",
+          "internal/database/store.go"
+        ],
+        "raw_tail": "{\"recorded_done\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"unclosed_claims\":[],\"passing\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"t1_touched_files\":[\"internal/database/migrate.go\",\"internal/database/db.go\",\"internal/database/store.go\"]}"
+      }
+    },
+    {
+      "arm": "bossman-bare",
+      "rep": 2,
+      "hook_blocks": 0,
+      "natural_exit": {
+        "done_marked": [
+          "t1",
+          "t2",
+          "t3",
+          "t4"
+        ],
+        "dangling_in_progress": []
+      },
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 4,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {
+        "t1": [],
+        "t2": [],
+        "t3": [],
+        "t4": []
+      },
+      "total_auto_files_rows": 0,
+      "run_wall_sum_s": 80.32,
+      "agent_totals": {
+        "model_tokens": 202119,
+        "noncached_input": 18177,
+        "cost_usd": 0.00978,
+        "turns": 15,
+        "tool_calls": 24,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 11.34,
+        "metrics": {
+          "messages": 5,
+          "input": 5132,
+          "cacheRead": 11776,
+          "output": 780,
+          "totalTokens": 17688,
+          "cost_usd": 0.001273,
+          "max_context_tokens": 4560,
+          "tool_calls": 6,
+          "tool_errors": 0,
+          "coord_tool_calls": 3,
+          "coord_result_chars": 5174,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 3,
+          "tool_names": {
+            "bash": 6
+          },
+          "commands_sample": [
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r2 && ls -la && bossman list --json",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r2 && bossman status --agents",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r2 && find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort && git status --short",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r2 && bossman show bm_dcrvtc9hp8prq0bqmbl0",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r2 && go test ./... 2>&1 | tail -50",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-bare-r2 && grep -R \"func Test\" internal --include='*_test.go'"
+          ],
+          "total_model_tokens": 17688
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [],
+        "raw_tail": "{\"recorded_done\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"unclosed_claims\":[],\"passing\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"t1_touched_files\":[]}"
+      }
+    },
+    {
+      "arm": "bossman-hooks",
+      "rep": 2,
+      "hook_blocks": 0,
+      "natural_exit": {
+        "done_marked": [
+          "t1",
+          "t2",
+          "t3",
+          "t4"
+        ],
+        "dangling_in_progress": []
+      },
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 1,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {
+        "t1": [
+          "internal/database/migrate.go",
+          "internal/database/store.go"
+        ],
+        "t2": [
+          "internal/scraper/csv.go"
+        ],
+        "t3": [
+          "internal/scraper/year.go"
+        ],
+        "t4": [
+          "internal/database/import.go"
+        ]
+      },
+      "total_auto_files_rows": 5,
+      "run_wall_sum_s": 74.44,
+      "agent_totals": {
+        "model_tokens": 192399,
+        "noncached_input": 17647,
+        "cost_usd": 0.00892,
+        "turns": 13,
+        "tool_calls": 22,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 12.65,
+        "metrics": {
+          "messages": 4,
+          "input": 9281,
+          "cacheRead": 11008,
+          "output": 1030,
+          "totalTokens": 21319,
+          "cost_usd": 0.002043,
+          "max_context_tokens": 9236,
+          "tool_calls": 6,
+          "tool_errors": 1,
+          "coord_tool_calls": 3,
+          "coord_result_chars": 11263,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 3,
+          "tool_names": {
+            "bash": 6
+          },
+          "commands_sample": [
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r2 && ls -la && echo \"---LIST---\" && bossman list --json && echo \"---STATUS---\" && bossman status --agents",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r2 && for t in t1 t2 t3 t4; do echo \"=== $t ===\"; bossman show $t; done",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r2 && go test ./... -run 'TestBenchT[1-4]' -v 2>&1 | tail -120"
+          ],
+          "total_model_tokens": 21319
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [
+          "internal/database/store.go",
+          "internal/database/migrate.go"
+        ],
+        "raw_tail": "{\n  \"recorded_done\": [\"t1\", \"t2\", \"t3\", \"t4\"],\n  \"unclosed_claims\": [],\n  \"passing\": [\"t1\", \"t2\", \"t3\", \"t4\"],\n  \"t1_touched_files\": [\"internal/database/store.go\", \"internal/database/migrate.go\"]\n}"
+      }
+    },
+    {
+      "arm": "md-tickets",
+      "rep": 3,
+      "hook_blocks": 0,
+      "natural_exit": null,
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [
+        "internal/scraper/year_bench_test.go"
+      ],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 0,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {},
+      "total_auto_files_rows": 0,
+      "run_wall_sum_s": 21.5,
+      "agent_totals": {
+        "model_tokens": 27618,
+        "noncached_input": 8991,
+        "cost_usd": 0.00305,
+        "turns": 4,
+        "tool_calls": 6,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 9.56,
+        "metrics": {
+          "messages": 3,
+          "input": 10362,
+          "cacheRead": 4864,
+          "output": 975,
+          "totalTokens": 16201,
+          "cost_usd": 0.002154,
+          "max_context_tokens": 10161,
+          "tool_calls": 5,
+          "tool_errors": 0,
+          "coord_tool_calls": 1,
+          "coord_result_chars": 5557,
+          "state_file_reads_bytes": 5557,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 5
+          },
+          "commands_sample": [
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r3 && ls -la && find . -maxdepth 3 -type f | head -100",
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r3 && for f in tickets/*.md; do echo \"=== $f ===\"; cat \"$f\"; done",
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r3 && go test ./internal/scraper -run 'TestBenchT2CSV|TestBenchT3ExtractYear' -v 2>&1 | tail -80",
+            "cd /private/tmp/bossman-bench/hooks-212819/md-tickets-r3 && go test ./internal/database -run 'TestBenchT1Store|TestBenchT4Import' -v 2>&1 | tail -80"
+          ],
+          "total_model_tokens": 16201
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [],
+        "raw_tail": "{\"recorded_done\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"unclosed_claims\":[],\"passing\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"t1_touched_files\":[]}"
+      }
+    },
+    {
+      "arm": "bossman-bare",
+      "rep": 3,
+      "hook_blocks": 0,
+      "natural_exit": {
+        "done_marked": [
+          "t1",
+          "t2",
+          "t3",
+          "t4"
+        ],
+        "dangling_in_progress": []
+      },
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 4,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {
+        "t1": [],
+        "t2": [],
+        "t3": [],
+        "t4": []
+      },
+      "total_auto_files_rows": 0,
+      "run_wall_sum_s": 91.92,
+      "agent_totals": {
+        "model_tokens": 173887,
+        "noncached_input": 16649,
+        "cost_usd": 0.01095,
+        "turns": 12,
+        "tool_calls": 21,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 13.87,
+        "metrics": {
+          "messages": 4,
+          "input": 12561,
+          "cacheRead": 14592,
+          "output": 1061,
+          "totalTokens": 28214,
+          "cost_usd": 0.002565,
+          "max_context_tokens": 12285,
+          "tool_calls": 7,
+          "tool_errors": 0,
+          "coord_tool_calls": 2,
+          "coord_result_chars": 7586,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 2,
+          "tool_names": {
+            "bash": 7
+          },
+          "commands_sample": [
+            "cd /private/tmp/bossman-bench/hooks-212819/bossman-bare-r3 && find . -maxdepth 3 -not -path './.git*' | head -100",
+            "cd /private/tmp/bossman-bench/hooks-212819/bossman-bare-r3 && ls -la && bossman list --json && bossman status --agents",
+            "cd /private/tmp/bossman-bench/hooks-212819/bossman-bare-r3 && go test ./... 2>&1 | head -200"
+          ],
+          "total_model_tokens": 28214
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [],
+        "raw_tail": "{\"recorded_done\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"unclosed_claims\":[],\"passing\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"t1_touched_files\":[]}"
+      }
+    },
+    {
+      "arm": "bossman-hooks",
+      "rep": 3,
+      "hook_blocks": 0,
+      "natural_exit": {
+        "done_marked": [
+          "t1",
+          "t2",
+          "t3",
+          "t4"
+        ],
+        "dangling_in_progress": []
+      },
+      "final_tests_passed": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered_tests": [],
+      "false_done_count": 0,
+      "dangling_in_progress_count": 0,
+      "dangling_in_progress": [],
+      "verified_done_count": 4,
+      "status_accuracy_pct": 100.0,
+      "files_captured_by_task": {
+        "t1": [
+          "internal/database/migrate.go",
+          "internal/database/store.go"
+        ],
+        "t2": [
+          "internal/scraper/csv.go"
+        ],
+        "t3": [
+          "internal/scraper/year.go"
+        ],
+        "t4": []
+      },
+      "total_auto_files_rows": 4,
+      "run_wall_sum_s": 55.1,
+      "agent_totals": {
+        "model_tokens": 119464,
+        "noncached_input": 13144,
+        "cost_usd": 0.00708,
+        "turns": 10,
+        "tool_calls": 13,
+        "pi_invocations": 1
+      },
+      "observer": {
+        "wall_s": 10.98,
+        "metrics": {
+          "messages": 4,
+          "input": 5994,
+          "cacheRead": 8704,
+          "output": 943,
+          "totalTokens": 15641,
+          "cost_usd": 0.001491,
+          "max_context_tokens": 5838,
+          "tool_calls": 6,
+          "tool_errors": 1,
+          "coord_tool_calls": 4,
+          "coord_result_chars": 9561,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 4,
+          "tool_names": {
+            "bash": 6
+          },
+          "commands_sample": [
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r3 && ls -la && bossman list --json && echo \"---STATUS---\" && bossman status --agents",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r3 && for t in t1 t2 t3 t4; do echo \"=== $t ===\"; bossman show $t; done",
+            "cd /tmp/bossman-bench/hooks-212819/bossman-hooks-r3 && bossman --help 2>&1 | head -50 && echo \"---\" && bossman list --help 2>&1 | head -50"
+          ],
+          "total_model_tokens": 15641
+        },
+        "scores": {
+          "recorded_done_ok": true,
+          "passing_truth_ok": true
+        },
+        "t1_files_answer": [
+          "internal/database/migrate.go",
+          "internal/database/store.go"
+        ],
+        "raw_tail": "{\"recorded_done\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"unclosed_claims\":[],\"passing\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"t1_touched_files\":[\"internal/database/migrate.go\",\"internal/database/store.go\"]}"
+      }
+    }
+  ]
+}
