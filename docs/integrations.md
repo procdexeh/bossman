@@ -48,7 +48,7 @@ leases rather than reading handoff markdown from a temp directory.
 
 ## Hooks (Claude Code and Pi)
 
-`bossman init` now installs all hooks automatically: it writes
+`bossman init` also adds one pointer line to `AGENTS.md` (`run bossman prime at session start`) and installs all hooks automatically: it writes
 `.bossman/session-start.sh`, `.bossman/post-tool.sh`, `.bossman/stop.sh` (0755),
 `.bossman/hooks.json`, and `.pi/extensions/bossman.ts`, then idempotently merges
 `SessionStart`, `PostToolUse` (matcher `Edit|Write|MultiEdit|NotebookEdit|Bash`), `Stop`,
@@ -62,8 +62,8 @@ duplicates bossman hooks.
   the active claimed task (Edit/Write/MultiEdit/NotebookEdit plus conservative Bash
   write-path extraction) with no model tokens spent.
 - `Stop` / `SubagentStop` → `exec bossman hook stop` blocks finishing while unclosed
-  `in_progress` claims remain (up to 2 blocks per task) and resolves owners via
-  `BOSSMAN_AGENT`/`agent_id`/`session_id`/`default`; subagent stops include `agent_id`.
+  `in_progress` claims remain (up to 2 blocks per task) and resolves owners in priority order
+  `agent_id`/`BOSSMAN_AGENT`/`session_id`/`default`; subagent stops include `agent_id`.
 
 All hooks are fail-open (exit 0 silently on errors/irrelevant tools) and never create a
 DB in a non-bossman project. Pass `bossman init --no-hooks` to skip modifying
@@ -94,12 +94,6 @@ One `agentId` is cached per extension instance: `BOSSMAN_AGENT` if set, else
 `pi-<session-id prefix>`, else a random `pi-<hex>` fallback. The same value is sent as
 payload `agent_id`, `BOSSMAN_AGENT` env, and the prime hint so attribution and close-guard
 ownership agree. Global `~/.pi` files are never touched.
-Add one pointer line to `AGENTS.md`:
-
-```md
-Track work and project knowledge with `bossman`; run `bossman prime` at session start.
-```
-
 `bossman prime` replaces ad hoc handoff files: it returns counts, active tasks, ready
 tasks, recent memories, and a next-step hint in one token-bounded call. `bossman prime
 --compact` is the deterministic short brief; `bossman prime --hook-json` is its Claude

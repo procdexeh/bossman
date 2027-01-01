@@ -128,10 +128,9 @@ Honest trade-offs (informed by our own [benchmarks](benchmarks/RESULTS.md) and
 - **You can't commit to one source of truth.** Running bossman *alongside* agents
   editing `PLAN.md` for the same tasks causes drift. Use bossman for live run-state
   and keep markdown for human-authored durable docs (`AGENTS.md`, design docs).
-- **MCP-only or web-dashboard-first setups.** There is no MCP server or web UI today
-  (deferred; see [docs/pivot-plan.md](docs/pivot-plan.md) Phase 5). Claude Code hooks
-  (`.claude/settings.json`) and the Pi extension bridge (`.pi/extensions/bossman.ts`) are
-  supported out of the box; other harnesses use the skill + `prime` + their own hooks.
+- **MCP-only or web-dashboard-first setups.** No MCP server or web UI today (deferred; see
+  [docs/architecture.md](docs/architecture.md#deferred-and-non-goals)). Claude Code and Pi
+  hooks install via `init`; other harnesses use the skill + `prime`.
 
 ## The agent workflow loop
 
@@ -266,8 +265,7 @@ including real `SIGKILL` crashes:
 - Full methodology, numbers, caveats, and sources:
   - [benchmarks/RESULTS.md](benchmarks/RESULTS.md) — markdown vs bossman across rounds
   - [benchmarks/HOOKS_RESULTS.md](benchmarks/HOOKS_RESULTS.md) — hook telemetry & `--verify`
-  - [docs/improvement-research.md](docs/improvement-research.md) — skill/storage/language research
-  - [docs/architecture.md](docs/architecture.md) and [docs/pivot-plan.md](docs/pivot-plan.md)
+  - [docs/architecture.md](docs/architecture.md) — internals, design rationale, and deferred non-goals
 
 ## Develop
 

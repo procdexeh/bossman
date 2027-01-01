@@ -1,9 +1,8 @@
-# Bossman Architecture (MVP)
+# Bossman Architecture
 
 Bossman is a single Go binary over project-local SQLite. It provides a CLI issue
 ledger and an FTS5 memory index for coding agents. SQLite is the source of truth;
-markdown is an optional export/view. See [pivot-plan.md](pivot-plan.md) for the
-product rationale and phases.
+markdown is an optional export/view (`bossman export`).
 
 ## Binary and CLI
 
@@ -101,15 +100,19 @@ per-owner active/done summaries.
 
 ## Hooks (Claude Code and Pi)
 
-`bossman hook post-tool` reads `PostToolUse` stdin JSON and records file touches on the
-active `in_progress` task for `Edit|Write|MultiEdit|NotebookEdit` and, conservatively,
-`Bash` (`>`/`>>` redirects, `tee`, `write_text(`, `sed -i`, `cp`/`mv` tokens; heredoc
-bodies stripped, `.bossman/` and outside-project paths skipped, max 10 paths/call).
-Task owner resolution priority: payload `agent_id` → `BOSSMAN_AGENT` → `session_id` →
-`default`; if none matches, post-tool falls back to the sole active task only when
-exactly one `in_progress` task exists. `bossman hook stop` reads `Stop`/`SubagentStop`
-JSON, prefers `BOSSMAN_AGENT`-owned active tasks (else `agent_id`/`session_id`/`default`)
-and emits `{"decision":"block","reason":...}` while claims remain open, recording a
+`bossman hook post-tool` reads `PostToolUse` stdin JSON and records file touches for
+`Edit|Write|MultiEdit|NotebookEdit` and, conservatively, `Bash` (`>`/`>>` redirects,
+`tee`, `write_text(`, `sed -i`, `cp`/`mv` tokens; heredoc bodies stripped,
+`.bossman/` and outside-project paths skipped, max 10 paths/call). Attribution is
+per file: `hookActiveTasksPool` picks candidate `in_progress` tasks by owner priority
+(payload `agent_id` → `BOSSMAN_AGENT` → `session_id` → `default`, else all active tasks),
+and `pickHookTaskForFile` matches each touched path against task title/body specs
+(path or unique basename mention wins even when other tasks are claimed). Unmatched
+paths attach only when the pool has exactly one active task — never guessed across
+multiple claims. `bossman hook stop` reads `Stop`/`SubagentStop`
+JSON, checks candidate owners in priority order `agent_id` → `BOSSMAN_AGENT` →
+`session_id` → `default` (first owner with open `in_progress` claims wins) and emits
+`{"decision":"block","reason":...}` while claims remain open, recording a
 `hook:stop-block agent=<owner>` note and capping at 2 blocks per task (honoring
 `stop_hook_active` as an extra backstop alongside Claude Code's 8-continuation cap).
 Both hooks are fail-open: malformed input, irrelevant tools, DB errors, or missing DBs
@@ -159,7 +162,7 @@ attribution, and stop ownership agree. The bridge never touches global `~/.pi` f
 - `prime` assembles a token-bounded session brief (active task, ready tasks, recent
   memories, hint) constrained by `--max-tokens`, `--max-memories`, and
   `--max-memory-chars`; `--compact` emits the deterministic terse brief.
-- No embeddings, vectors, or hybrid search in the MVP.
+- No embeddings, vectors, or hybrid search are bundled.
 
 ## Git-facing artifacts and ingestion
 
@@ -183,11 +186,52 @@ attribution, and stop ownership agree. The bridge never touches global `~/.pi` f
   installs `.pi/extensions/bossman.ts` unless `--no-hooks`.
 - `AGENTS.md` gets a single pointer line to `bossman prime` and the skill.
 
-## Deferred (Phase 5+)
+## Design rationale (why these choices)
 
-- MCP bridge (`bossman mcp`) retargeted to MCP spec `2025-11-25` or later, with
-  structured output and no legacy batching/handshake assumptions.
-- `bossman ui` dashboard.
-- Embeddings and hybrid search.
-- Explicit non-goals for the MVP: Dolt/sync, hosted multi-user, vector DB, code mode,
-  and a TUI.
+- **SQLite + `modernc.org/sqlite`, not CGO SQLite, libSQL, KV, or Dolt:** pure-Go builds
+  cross-compile statically with FTS5 (`CGO_ENABLED=0`), and local queries on ~10k
+  memories are sub-millisecond to ~1 ms — trivial beside multi-second LLM turns.
+  Dolt (Beads' backend) adds per-invocation engine startup overhead for git-style
+  merges bossman deliberately does not target; KV stores lack SQL joins/FTS5. Schema
+  changes are gated by `PRAGMA user_version` so warm reads never run DDL write locks.
+- **Stayed in Go (no rewrite in C, Rust, Odin, or Blood):** measured full process-spawn
+  CLI `recall` on 10k memories on macOS was ~60 ms for Go+modernc vs ~20 ms for C/Rust
+  linked to system libsqlite3 (~1% of a ~3s LLM turn; zero token savings). Rust remains
+  the best fallback (`rusqlite` bundled) if ever needed. Blood (`anomalyco/blood`) is
+  interesting (typed effects, model checking, pure-Blood `bsqlite`) but pre-alpha with
+  no pre-1.0 compatibility and sharp `bsqlite` semantics — we borrowed its model-checking
+  idea as a pure-Go model-check differential test (`internal/db/model_check_test.go`)
+  instead of rewriting. Odin had no core/vendor SQLite package in the tested toolchain.
+- **Compact default outputs + inline `--learn`:** unbounded `list --json` with `body`
+  produced ~865 KB (~216k tokens) at 2k tasks, so list/note outputs are compact and
+  capped by default. Inline `done --learn` in the skill raised captured task learnings
+  to 6/6 per run vs 1–5 when `remember` was a separate step. Full experiments are in
+  `benchmarks/` (`RESULTS.md`, `HOOKS_RESULTS.md`, `E2E_IMPROVEMENT.md`).
+- **Hooks enforce and observe outside the model loop:** `PostToolUse`/`tool_result`
+  telemetry records files for zero model tokens, `done --verify` machine-checks closes,
+  and the close-guard caps blocks at 2 per task so a stale claim cannot trap a session.
+
+## Deferred and non-goals
+
+Deferred (not built yet — revisit only after real usage pulls for them):
+
+- **MCP bridge (`bossman mcp`):** target MCP spec `2025-11-25` or later (stateless
+  2026-07-28 if cheap), `outputSchema`/`structuredContent`, small tool set matching
+  the CLI (`prime`, `ready`, `start`, `done`, `remember`, `recall`). No separate tool
+  taxonomy from CLI; drop the deleted legacy MCP code's 2025-03-26 handshake/batching.
+- **Dashboard (`bossman ui`):** read-only web view over `status`/tasks/memories; keep
+  out of the core binary's default flow until usage warrants it.
+- **Retrieval additions:** dedicated task FTS5 index (tasks currently use tokenized
+  `LIKE`), FTS5 trigram index for path/symbol substrings, and optional hybrid vector
+  search via an external embedder (keep model weights/ONNX out of the core binary).
+- **Other harness hook bridges:** bossman ships native hooks for Claude Code
+  (`.claude/settings.json`) and Pi (`.pi/extensions/bossman.ts`); other harnesses use
+  the skill + `AGENTS.md` pointer + `bossman prime --compact`.
+
+Explicit non-goals:
+
+- Dolt or multi-machine merge sync daemons (use JSONL export for exchange).
+- Hosted multi-user server, accounts, or permissions model.
+- Vector DB / `sqlite-vec` dependency in core, code-mode tooling, replacing
+  `AGENTS.md`/README/design docs, or a TUI. Schema v2+ already replaced the old
+  `task_blockers` table with general `edges` (`blocks`, `child_of`, `relates`, etc.).
