@@ -17,8 +17,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jmoiron/sqlx"
-	"procdexeh/bossman/internal/db"
-	"procdexeh/bossman/internal/skill"
+	"github.com/procdexeh/bossman/internal/db"
+	"github.com/procdexeh/bossman/internal/skill"
 )
 
 const agentsLine = "Track work and project knowledge with `bossman`; run `bossman prime` at session start."
@@ -110,7 +110,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage: bossman <command> [flags] [args]
 
 Commands:
-  init        create .bossman/, database, skill install, AGENTS.md pointer, hook scripts + .claude/settings.json (--no-hooks)
+  init        create .bossman/, database, skill install, AGENTS.md pointer, hook scripts + Claude Code/Pi hooks (--no-hooks)
   prime       one-call session start (counts, active tasks, ready tasks, memories, hint)
   add         create a task
   list        list tasks (--limit default 50, --all, --full)
@@ -131,7 +131,7 @@ Commands:
   status      task counts, active tasks, recent completions (--agents groups by owner)
   export      write .bossman/export/{issues,memories}.jsonl
   import      import JSONL exports and/or markdown docs
-  hook        Claude Code hook entry points: post-tool (file telemetry), stop (close guard)
+  hook        hook entry points (Claude Code hooks / Pi bridge): post-tool (file telemetry), stop (close guard)
 
 Flag notes:
   list     --limit N (default 50; 0 = unlimited), --all (same as --limit 0), --full (include body)
@@ -141,7 +141,7 @@ Flag notes:
            --max-tokens N
   note     human output is one line: noted <task-id> (<event-id>); --json returns
            {task_id, event_id, lease_until}
-  init     --no-hooks skips merging hooks into .claude/settings.json
+  init     --no-hooks skips installing hooks (.claude/settings.json and .pi/extensions/bossman.ts)
   done     closes the task and includes up to 5 next_ready compact summaries;
            --verify "<cmd>" runs the command first (must exit 0 unless --unverified),
            --verify-timeout 2m bounds it, --unverified closes despite verify failure
@@ -405,9 +405,21 @@ func ensureLine(path, line string) (bool, error) {
 	return true, nil
 }
 
+const piProjectDirPlaceholder = "__BOSSMAN_PROJECT_DIR__"
+
+// renderPiExtension embeds the project directory as a JSON string literal (a
+// valid TypeScript string literal) so paths with spaces or quotes stay safe.
+func renderPiExtension(projectDir string) (string, error) {
+	quoted, err := json.Marshal(projectDir)
+	if err != nil {
+		return "", err
+	}
+	return strings.ReplaceAll(skill.PiExtension, piProjectDirPlaceholder, string(quoted)), nil
+}
+
 func (a *app) cmdInit(args []string) error {
 	fs := newFlagSet("init")
-	noHooks := fs.Bool("no-hooks", false, "skip installing hooks into .claude/settings.json")
+	noHooks := fs.Bool("no-hooks", false, "skip installing Claude Code hooks (.claude/settings.json) and Pi extension (.pi/extensions/bossman.ts)")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
@@ -499,6 +511,20 @@ func (a *app) cmdInit(args []string) error {
 		hooksInstalled = true
 	}
 
+	piExtensionPath := filepath.Join(projectDir, ".pi", "extensions", "bossman.ts")
+	if !*noHooks {
+		rendered, err := renderPiExtension(projectDir)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(piExtensionPath), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(piExtensionPath, []byte(rendered), 0o644); err != nil {
+			return err
+		}
+	}
+
 	result := map[string]any{
 		"project_dir":          projectDir,
 		"db_path":              dbPath,
@@ -512,6 +538,7 @@ func (a *app) cmdInit(args []string) error {
 		"hook_scripts":         scriptPaths,
 		"hooks_json_path":      hooksJSONPath,
 		"claude_settings_path": settingsPath,
+		"pi_extension_path":    piExtensionPath,
 		"hooks_installed":      hooksInstalled,
 	}
 	if a.json {
@@ -533,6 +560,7 @@ func (a *app) cmdInit(args []string) error {
 	fmt.Printf("  SessionStart hook template: %s\n", scriptPath)
 	if hooksInstalled {
 		fmt.Printf("  hooks: .claude/settings.json (SessionStart, PostToolUse, Stop, SubagentStop)\n")
+		fmt.Printf("  pi hooks: .pi/extensions/bossman.ts (loads when project trusted)\n")
 	} else {
 		fmt.Printf("  hooks: skipped (--no-hooks)\n")
 	}

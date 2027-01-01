@@ -5,7 +5,7 @@ Read this only when you need exact flags beyond the core loop in SKILL.md.
 ## Command quick reference
 
 ```
-bossman init [--no-hooks]                     # create .bossman/, DB, skill, AGENTS.md pointer, hook scripts + .claude/settings.json
+bossman init [--no-hooks]                     # .bossman/, DB, skill, AGENTS.md pointer, hooks (.claude + .pi/extensions)
 bossman prime [--compact] [--hook-json] [--max-tokens 2000]
               [--max-memories 5] [--max-memory-chars 300] [--agent id] # session brief
 bossman add "title" [--body] [--kind issue|spec|map|ticket|milestone]
@@ -28,8 +28,8 @@ bossman search "query" [--limit 10] [--global]
 bossman status [--agents]                    # counts, active (with recent_files), recent completions
 bossman export                                # .bossman/export/{issues,memories}.jsonl
 bossman import [files...]                     # JSONL exports and/or markdown docs
-bossman hook post-tool                        # Claude Code PostToolUse: auto-record touched files (stdin JSON)
-bossman hook stop                             # Claude Code Stop/SubagentStop: block while claims are unclosed
+bossman hook post-tool                        # PostToolUse/Pi tool_result: auto-record touched files (stdin JSON)
+bossman hook stop                             # Stop/SubagentStop/Pi settle: block while claims are unclosed
 ```
 
 `list`/`ready` cap at 50 tasks by default (`--limit 0` or `--all` = unlimited) and omit
@@ -40,9 +40,10 @@ bossman hook stop                             # Claude Code Stop/SubagentStop: b
 sets `verified`/`verify_cmd`, and leaves the task `in_progress` on failure;
 `--verify-timeout` defaults to `2m`. Plain `done` closes unverified.
 `show` includes task `verified`, `verify_cmd`, and `files`; `status` active tasks include
-`recent_files` (up to 5 paths). `hook post-tool` and `hook stop` are Claude Code hook
-entry points (fail-open, exit 0 silently); `init --no-hooks` skips installing hooks into
-`.claude/settings.json` while still writing `.bossman/hooks.json`.
+`recent_files` (up to 5 paths). `hook post-tool` and `hook stop` are hook entry points for
+Claude Code and the installed Pi extension (fail-open, exit 0 silently); `init --no-hooks`
+skips installing `.claude/settings.json` and `.pi/extensions/bossman.ts` while still
+writing `.bossman/hooks.json`.
 `prime --compact` prints a deterministic <=1,400-char brief; `prime --hook-json` wraps it
 in Claude Code SessionStart JSON (`hookSpecificOutput.additionalContext`). Compact mode
 defaults to 3 memories of 140 chars each.

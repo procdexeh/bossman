@@ -171,6 +171,168 @@ func TestInitInstallsClaudeHooksAndScripts(t *testing.T) {
 	}
 }
 
+func piExtensionProjectDirLiteral(t *testing.T, content string) string {
+	t.Helper()
+	for _, line := range strings.Split(content, "\n") {
+		if !strings.HasPrefix(line, "const PROJECT_DIR = ") {
+			continue
+		}
+		literal := strings.TrimSuffix(strings.TrimSpace(strings.TrimPrefix(line, "const PROJECT_DIR = ")), ";")
+		var got string
+		if err := json.Unmarshal([]byte(literal), &got); err != nil {
+			t.Fatalf("PROJECT_DIR literal %q is not a valid JSON/TS string: %v", literal, err)
+		}
+		return got
+	}
+	t.Fatalf("pi extension missing PROJECT_DIR declaration:\n%s", content)
+	return ""
+}
+
+func bunExecutableForTest(t *testing.T) string {
+	t.Helper()
+	if bun, err := exec.LookPath("bun"); err == nil {
+		return bun
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		candidate := filepath.Join(home, ".bun", "bin", "bun")
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	t.Skip("bun not found on PATH or in ~/.bun/bin/bun")
+	return ""
+}
+
+func TestInitInstallsPiExtensionAndIsIdempotent(t *testing.T) {
+	tempHome := t.TempDir()
+	t.Setenv("HOME", tempHome)
+	dir := initGitRepoForTest(t)
+
+	out, err := captureStdout(t, func() error { return (&app{json: true}).cmdInit(nil) })
+	if err != nil {
+		t.Fatalf("cmdInit --json: %v", err)
+	}
+	var res map[string]any
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		t.Fatalf("decode init JSON %q: %v", out, err)
+	}
+	piPath := filepath.Join(dir, ".pi", "extensions", "bossman.ts")
+	if res["pi_extension_path"] != piPath {
+		t.Errorf("init pi_extension_path = %v, want %s", res["pi_extension_path"], piPath)
+	}
+	info, err := os.Stat(piPath)
+	if err != nil {
+		t.Fatalf("stat pi extension %s: %v", piPath, err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Errorf("pi extension mode = %v, want 0644", info.Mode().Perm())
+	}
+	first, err := os.ReadFile(piPath)
+	if err != nil {
+		t.Fatalf("read pi extension: %v", err)
+	}
+	content := string(first)
+	for _, want := range []string{
+		"bossman hook post-tool",
+		"bossman hook stop",
+		"agent_before_settle",
+		"tool_result",
+		"before_agent_start",
+		"resources_discover",
+		"session_compact",
+		"bossman-close-guard",
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("pi extension missing %q", want)
+		}
+	}
+	if strings.Contains(content, "__BOSSMAN_PROJECT_DIR__") {
+		t.Errorf("pi extension still contains project dir placeholder")
+	}
+	if got := piExtensionProjectDirLiteral(t, content); got != dir {
+		t.Errorf("pi extension PROJECT_DIR = %q, want %q", got, dir)
+	}
+
+	// Re-running init rewrites the same extension cleanly and never touches
+	// global ~/.pi (HOME points at an isolated temp dir).
+	human, err := captureStdout(t, func() error { return (&app{}).cmdInit(nil) })
+	if err != nil {
+		t.Fatalf("cmdInit human: %v", err)
+	}
+	if !strings.Contains(human, "pi hooks: .pi/extensions/bossman.ts (loads when project trusted)") {
+		t.Errorf("init human output missing pi hooks line:\n%s", human)
+	}
+	second, err := os.ReadFile(piPath)
+	if err != nil {
+		t.Fatalf("read pi extension after rerun: %v", err)
+	}
+	if string(second) != content {
+		t.Errorf("re-running init changed pi extension content")
+	}
+	if _, err := os.Stat(filepath.Join(tempHome, ".pi")); !os.IsNotExist(err) {
+		t.Errorf("init touched global ~/.pi: err=%v", err)
+	}
+	extEntries, err := os.ReadDir(filepath.Join(dir, ".pi", "extensions"))
+	if err != nil {
+		t.Fatalf("read .pi/extensions: %v", err)
+	}
+	if len(extEntries) != 1 || extEntries[0].Name() != "bossman.ts" {
+		t.Errorf(".pi/extensions entries = %v, want only bossman.ts", extEntries)
+	}
+}
+
+func TestRenderPiExtensionQuotesProjectDir(t *testing.T) {
+	projectDir := `/tmp/proj "quoted" dir with spaces \ backslash`
+	rendered, err := renderPiExtension(projectDir)
+	if err != nil {
+		t.Fatalf("renderPiExtension: %v", err)
+	}
+	if strings.Contains(rendered, "__BOSSMAN_PROJECT_DIR__") {
+		t.Fatalf("renderPiExtension left placeholder unreplaced")
+	}
+	if got := piExtensionProjectDirLiteral(t, rendered); got != projectDir {
+		t.Errorf("PROJECT_DIR literal = %q, want %q", got, projectDir)
+	}
+}
+
+func TestInitPiExtensionBunBuild(t *testing.T) {
+	bun := bunExecutableForTest(t)
+	tempHome := t.TempDir()
+	t.Setenv("HOME", tempHome)
+	t.Setenv("BOSSMAN_DB", "")
+	repoDir := filepath.Join(t.TempDir(), `proj "quoted" dir`)
+	if err := os.MkdirAll(repoDir, 0o755); err != nil {
+		t.Fatalf("mkdir repo: %v", err)
+	}
+	t.Chdir(repoDir)
+	if out, err := exec.Command("git", "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git init unavailable: %v (%s)", err, out)
+	}
+	if _, err := captureStdout(t, func() error { return (&app{}).cmdInit(nil) }); err != nil {
+		t.Fatalf("cmdInit: %v", err)
+	}
+	piPath := filepath.Join(repoDir, ".pi", "extensions", "bossman.ts")
+	data, err := os.ReadFile(piPath)
+	if err != nil {
+		t.Fatalf("read pi extension: %v", err)
+	}
+	if got := piExtensionProjectDirLiteral(t, string(data)); got != repoDir {
+		t.Fatalf("PROJECT_DIR literal = %q, want %q", got, repoDir)
+	}
+	outDir := t.TempDir()
+	cmd := exec.Command(bun, "build", piPath, "--outdir", outDir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("bun build failed: %v\n%s\n--- extension ---\n%s", err, out, data)
+	}
+	built, err := os.ReadDir(outDir)
+	if err != nil || len(built) == 0 {
+		t.Errorf("bun build produced no output: entries=%v err=%v", built, err)
+	}
+	if _, err := os.Stat(filepath.Join(tempHome, ".pi")); !os.IsNotExist(err) {
+		t.Errorf("pi extension build/install touched global ~/.pi: err=%v", err)
+	}
+}
+
 func TestInitHooksMergePreservesSettingsAndIsIdempotent(t *testing.T) {
 	dir := initGitRepoForTest(t)
 	settingsPath := filepath.Join(dir, ".claude", "settings.json")
@@ -247,6 +409,10 @@ func TestInitNoHooksSkipsSettings(t *testing.T) {
 		if _, err := os.Stat(settingsPath); !os.IsNotExist(err) {
 			t.Errorf("--no-hooks created %s: err=%v", settingsPath, err)
 		}
+		piPath := filepath.Join(dir, ".pi", "extensions", "bossman.ts")
+		if _, err := os.Stat(piPath); !os.IsNotExist(err) {
+			t.Errorf("--no-hooks created %s: err=%v", piPath, err)
+		}
 		if !strings.Contains(human, "hooks: skipped (--no-hooks)") {
 			t.Errorf("human output missing skipped hooks line:\n%s", human)
 		}
@@ -286,6 +452,10 @@ func TestInitNoHooksSkipsSettings(t *testing.T) {
 		}
 		if res["hooks_installed"] != false {
 			t.Errorf("hooks_installed = %v, want false", res["hooks_installed"])
+		}
+		piPath := filepath.Join(dir, ".pi", "extensions", "bossman.ts")
+		if _, err := os.Stat(piPath); !os.IsNotExist(err) {
+			t.Errorf("--no-hooks created %s: err=%v", piPath, err)
 		}
 		got, err := os.ReadFile(settingsPath)
 		if err != nil {

@@ -3,6 +3,10 @@
 Practical patterns for using bossman with existing agent skills and workflows.
 All commands support `--json` for machine-readable output.
 
+Install the CLI from source (`go build ./cmd/bossman`) or from GitHub with
+`go install github.com/procdexeh/bossman/cmd/bossman@latest` (binary lands in
+`$(go env GOPATH)/bin`; the Go module path matches the GitHub repo).
+
 ## Matt Pocock-style tracker skills
 
 Popular tracker skills assume "the repo's issue tracker" and separate markdown for
@@ -42,14 +46,15 @@ handoff or status markdown:
 The orchestrator polls `bossman status --agents --json` for active owners and stale
 leases rather than reading handoff markdown from a temp directory.
 
-## Claude Code hooks
+## Hooks (Claude Code and Pi)
 
 `bossman init` now installs all hooks automatically: it writes
-`.bossman/session-start.sh`, `.bossman/post-tool.sh`, `.bossman/stop.sh` (0755) and
-`.bossman/hooks.json`, then idempotently merges `SessionStart`, `PostToolUse` (matcher
-`Edit|Write|MultiEdit|NotebookEdit|Bash`), `Stop`, and `SubagentStop` hook groups into
-`.claude/settings.json` using absolute script paths. Existing settings keys and custom
-hook groups are preserved, and re-running `init` never duplicates bossman hooks.
+`.bossman/session-start.sh`, `.bossman/post-tool.sh`, `.bossman/stop.sh` (0755),
+`.bossman/hooks.json`, and `.pi/extensions/bossman.ts`, then idempotently merges
+`SessionStart`, `PostToolUse` (matcher `Edit|Write|MultiEdit|NotebookEdit|Bash`), `Stop`,
+and `SubagentStop` hook groups into `.claude/settings.json` using absolute script paths.
+Existing settings keys and custom hook groups are preserved, and re-running `init` never
+duplicates bossman hooks.
 
 - `SessionStart` → `exec bossman prime --hook-json` (compact brief wrapped in
   `hookSpecificOutput.additionalContext`; plain-text hooks can use `--compact`).
@@ -62,7 +67,33 @@ hook groups are preserved, and re-running `init` never duplicates bossman hooks.
 
 All hooks are fail-open (exit 0 silently on errors/irrelevant tools) and never create a
 DB in a non-bossman project. Pass `bossman init --no-hooks` to skip modifying
-`.claude/settings.json`; `.bossman/hooks.json` is still written as a manual template.
+`.claude/settings.json` and installing `.pi/extensions/bossman.ts`; `.bossman/hooks.json`
+is still written as a manual template.
+
+### Pi extension bridge
+
+Pi does not read `.claude/settings.json`. When hooks are enabled, `bossman init` writes
+`.pi/extensions/bossman.ts` (embedded in the binary, with the absolute project path baked
+in safely as a JSON string literal). Pi auto-discovers `.pi/extensions/*.ts` once the
+project is trusted, or load it directly with `pi -e .pi/extensions/bossman.ts`. The
+extension has no external package imports and every handler fails open:
+
+- `resources_discover` adds `.agents/skills/bossman` to `skillPaths`.
+- `before_agent_start` injects the compact `bossman prime --compact` brief (capped at
+  ~1600 chars) once per session and again after `session_compact`, with a header naming
+  the bridge's `agentId` so the model can pass `--agent <agentId>` (or set
+  `BOSSMAN_AGENT`) to keep hook ownership aligned.
+- `tool_result` on successful `bash`/`edit`/`write` spawns `bossman hook post-tool` with
+  Claude-style `Bash`/`Edit`/`Write` JSON (`agent_id` field plus `BOSSMAN_AGENT` env).
+- `agent_before_settle` spawns `bossman hook stop` and, when it returns
+  `decision: "block"`, appends a hidden `custom_message` (`bossman-close-guard`) to
+  `event.entries` and returns `continue: true`. The Go handler caps blocks at 2 per task;
+  the bridge adds a safety cap of 8 per session lifetime (reset on `session_start`).
+
+One `agentId` is cached per extension instance: `BOSSMAN_AGENT` if set, else
+`pi-<session-id prefix>`, else a random `pi-<hex>` fallback. The same value is sent as
+payload `agent_id`, `BOSSMAN_AGENT` env, and the prime hint so attribution and close-guard
+ownership agree. Global `~/.pi` files are never touched.
 Add one pointer line to `AGENTS.md`:
 
 ```md

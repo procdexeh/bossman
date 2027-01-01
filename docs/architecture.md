@@ -8,14 +8,17 @@ product rationale and phases.
 ## Binary and CLI
 
 - Entry point: `cmd/bossman/main.go`; it parses and dispatches subcommands.
+- Module path: `github.com/procdexeh/bossman` (matches the public GitHub repo), so
+  `go install github.com/procdexeh/bossman/cmd/bossman@latest` works.
 - Output: human-readable by default, `--json` on every command.
 - Commands: `init`, `prime`, `add`, `list`, `show`, `ready`, `next`, `start`,
   `release`, `note`, `done`, `fail`, `block`, `unblock`, `link`, `remember`,
   `recall`, `search`, `status`, `export`, `import`, `hook`.
 - `init` creates `.bossman/`, ensures the gitignore entry, installs the skill, writes
   hook scripts (`session-start.sh`, `post-tool.sh`, `stop.sh`) plus `.bossman/hooks.json`,
-  and idempotently merges `SessionStart`/`PostToolUse`/`Stop`/`SubagentStop` into
-  `.claude/settings.json` (`--no-hooks` skips the settings merge).
+  idempotently merges `SessionStart`/`PostToolUse`/`Stop`/`SubagentStop` into
+  `.claude/settings.json`, and installs the Pi extension bridge at
+  `.pi/extensions/bossman.ts` (`--no-hooks` skips both).
 
 ## Output contract
 
@@ -96,7 +99,7 @@ and preserves the original `owner` when set. A successful claim sets `owner`,
 `status --agents` reports active work, stale leases, recent completions, and
 per-owner active/done summaries.
 
-## Claude Code hooks
+## Hooks (Claude Code and Pi)
 
 `bossman hook post-tool` reads `PostToolUse` stdin JSON and records file touches on the
 active `in_progress` task for `Edit|Write|MultiEdit|NotebookEdit` and, conservatively,
@@ -111,6 +114,34 @@ and emits `{"decision":"block","reason":...}` while claims remain open, recordin
 `stop_hook_active` as an extra backstop alongside Claude Code's 8-continuation cap).
 Both hooks are fail-open: malformed input, irrelevant tools, DB errors, or missing DBs
 (no `.bossman` dir/file) exit 0 with no output.
+
+### Pi extension bridge
+
+Pi does not read `.claude/settings.json`. `bossman init` embeds
+`internal/skill/pi-extension.ts` via `go:embed` and renders it to
+`<project>/.pi/extensions/bossman.ts` (0644; absolute project dir baked in as a JSON
+string literal) unless `--no-hooks` is passed. The file is plain TypeScript with no
+external package imports (only `node:child_process`) so it bundles standalone. Pi
+auto-discovers it when the project is trusted, or it can be loaded with
+`pi -e .pi/extensions/bossman.ts`. All handlers are wrapped in try/catch and fail open:
+
+- `resources_discover` returns `skillPaths: ["<project>/.agents/skills/bossman"]`.
+- `before_agent_start` injects a persistent `customType: "bossman"` message containing
+  the compact `bossman prime --compact` brief (capped at ~1600 chars) once per session,
+  re-armed by `session_compact`; its header names the bridge's `agentId` and asks the
+  model to pass `--agent <agentId>` (or set `BOSSMAN_AGENT`) so ownership matches.
+- `tool_result` on non-error `bash`/`edit`/`write` maps to Claude-style
+  `Bash`/`Edit`/`Write` payloads and runs `bossman hook post-tool` (4s timeout).
+- `agent_before_settle` runs `bossman hook stop` (5s timeout) with
+  `hook_event_name: "Stop"` and `stop_hook_active: settleBlocks > 0`. On
+  `decision: "block"` it appends a hidden `custom_message` (`bossman-close-guard`) to
+  `event.entries` and returns `continue: true`. The Go handler caps blocks at 2 per task;
+  the bridge adds a hard safety cap of 8 per session lifetime (reset on `session_start`).
+
+A single `agentId` is cached per extension instance (`BOSSMAN_AGENT` when set, otherwise
+`pi-<first 8 chars of session id>`, or a random `pi-<6 hex>` fallback) and reused for the
+prime hint, payload `agent_id`, and `BOSSMAN_AGENT` env on hook spawns so prime, post-tool
+attribution, and stop ownership agree. The bridge never touches global `~/.pi` files.
 
 ## Retrieval
 
@@ -143,11 +174,13 @@ Both hooks are fail-open: malformed input, irrelevant tools, DB errors, or missi
 - `internal/skill/SKILL.md` (~450-token lean lifecycle core) and
   `internal/skill/references/commands.md` (one-level progressive-disclosure reference)
   are embedded with `go:embed` (mirrored at `skills/bossman/` for discoverability).
-- `bossman init` installs both to `.agents/skills/bossman/` and
+  `internal/skill/pi-extension.ts` is embedded the same way as `skill.PiExtension`.
+- `bossman init` installs both skill files to `.agents/skills/bossman/` and
   `.claude/skills/bossman/` (preserving `references/commands.md`), writes hook scripts
   running `exec bossman prime --hook-json` (SessionStart), `exec bossman hook post-tool`
   (`PostToolUse` matcher `Edit|Write|MultiEdit|NotebookEdit|Bash`), and `exec bossman hook stop`
-  (`Stop`/`SubagentStop`), and merges them idempotently into `.claude/settings.json`.
+  (`Stop`/`SubagentStop`), merges them idempotently into `.claude/settings.json`, and
+  installs `.pi/extensions/bossman.ts` unless `--no-hooks`.
 - `AGENTS.md` gets a single pointer line to `bossman prime` and the skill.
 
 ## Deferred (Phase 5+)

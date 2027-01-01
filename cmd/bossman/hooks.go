@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/jmoiron/sqlx"
-	"procdexeh/bossman/internal/db"
+	"github.com/procdexeh/bossman/internal/db"
 )
 
 const (

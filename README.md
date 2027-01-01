@@ -5,8 +5,8 @@ A local SQLite issue tracker and full-text memory index for coding agents.
 Bossman gives agents one shared, queryable place for tasks, dependencies, claims
 (leases), progress events, and project learnings — instead of scattering state
 across `PLAN.md` checklists, `.opencode/` plans, and throwaway handoff files. It is
-a single Go binary, CLI-first, with a bundled agent skill and optional Claude Code
-hooks. SQLite is the source of truth.
+a single Go binary, CLI-first, with a bundled agent skill and optional Claude Code and
+Pi hooks. SQLite is the source of truth.
 
 ## Give it to your agent
 
@@ -18,21 +18,25 @@ Set up and start using bossman (https://github.com/procdexeh/bossman) in this pr
 bossman is a local SQLite issue tracker and memory index for coding agents. It runs
 locally with no server or daemon; its database lives in .bossman/bossman.db (gitignored).
 
-1. Build and install the CLI onto my PATH:
-   - Work in a temporary directory outside this project: git clone --depth 1 https://github.com/procdexeh/bossman.git
-   - Build with `go build -o bossman-bin ./cmd/bossman` inside that clone (requires Go 1.25+).
-   - Put `bossman-bin` on my PATH as `bossman` (for example install to ~/.local/bin/bossman,
-     creating ~/.local/bin if needed). Check `command -v bossman` resolves it on PATH in a
-     normal shell; if that directory is not on PATH, tell me the exact line to add to my shell profile.
-   - Clean up the temporary clone when done. Do not clone bossman into this project.
+1. Install the CLI onto my PATH (either method is fine):
+   - Go install: `go install github.com/procdexeh/bossman/cmd/bossman@latest` (requires Go 1.25+).
+     The binary lands in `$(go env GOPATH)/bin`, which must be on my PATH.
+   - Or from source: in a temporary directory outside this project, run
+     `git clone --depth 1 https://github.com/procdexeh/bossman.git`, build with
+     `go build -o bossman-bin ./cmd/bossman` inside that clone, install `bossman-bin` as
+     ~/.local/bin/bossman (creating ~/.local/bin if needed), and clean up the temporary clone.
+   - Do not clone bossman into this project. Verify `command -v bossman` resolves bossman on
+     PATH in a normal shell; if the install directory is not on PATH, tell me the exact line
+     to add to my shell profile.
 
 2. Initialize in THIS project's root directory:
    - Run `bossman init` (this creates .bossman/, adds `.bossman/*.db*` to .gitignore, installs
      the skill to .agents/skills/bossman/ and .claude/skills/bossman/, adds one pointer line
-     to AGENTS.md, and sets up Claude Code hooks in .claude/settings.json).
-   - If you are not using Claude Code (or I tell you not to modify .claude/settings.json),
-     run `bossman init --no-hooks` instead, then manually install `.agents/skills/bossman`
-     for your harness and run `bossman prime --compact` at session start.
+     to AGENTS.md, sets up Claude Code hooks in .claude/settings.json, and installs the Pi
+     extension bridge to .pi/extensions/bossman.ts).
+   - If I tell you not to modify hook/extension files, run `bossman init --no-hooks` instead,
+     then manually install `.agents/skills/bossman` for your harness and run
+     `bossman prime --compact` at session start.
 
 3. Verify:
    - Run `bossman prime --compact` and confirm it exits 0.
@@ -51,11 +55,17 @@ Safety rules: do not commit anything to my project without asking me. Do not rea
 Prefer to do it yourself? The manual steps are 4 commands:
 
 ```sh
+# Option A: install from GitHub (binary lands in $(go env GOPATH)/bin; make sure it is on PATH)
+go install github.com/procdexeh/bossman/cmd/bossman@latest
+
+# Option B: build from source into ~/.local/bin
 git clone https://github.com/procdexeh/bossman.git
 cd bossman
 mkdir -p "$HOME/.local/bin"
 go build -o "$HOME/.local/bin/bossman" ./cmd/bossman   # make sure ~/.local/bin is on your PATH
 cd /path/to/your/project
+
+# Then initialize your project:
 bossman init
 ```
 
@@ -120,7 +130,8 @@ Honest trade-offs (informed by our own [benchmarks](benchmarks/RESULTS.md) and
   and keep markdown for human-authored durable docs (`AGENTS.md`, design docs).
 - **MCP-only or web-dashboard-first setups.** There is no MCP server or web UI today
   (deferred; see [docs/pivot-plan.md](docs/pivot-plan.md) Phase 5). Claude Code hooks
-  are supported out of the box; other harnesses use the skill + `prime` + their own hooks.
+  (`.claude/settings.json`) and the Pi extension bridge (`.pi/extensions/bossman.ts`) are
+  supported out of the box; other harnesses use the skill + `prime` + their own hooks.
 
 ## The agent workflow loop
 
@@ -170,12 +181,14 @@ Run inside a project root:
 - Installs the skill + command reference to `.agents/skills/bossman/` and
   `.claude/skills/bossman/`.
 - Appends one pointer line to `AGENTS.md` if not already present.
-- Unless `--no-hooks` is passed, writes executable scripts in `.bossman/` and merges four
+- Unless `--no-hooks` is passed, writes executable scripts in `.bossman/`, merges four
   hook groups into `.claude/settings.json` **idempotently** (preserving existing settings
   and hooks): `SessionStart`, `PostToolUse` (`Edit|Write|MultiEdit|NotebookEdit|Bash`),
-  `Stop`, and `SubagentStop`. A standalone template is also saved to `.bossman/hooks.json`.
+  `Stop`, and `SubagentStop`; and installs the Pi extension bridge at
+  `.pi/extensions/bossman.ts`. A standalone template is also saved to `.bossman/hooks.json`.
+  `--no-hooks` skips both `.claude/settings.json` and `.pi/extensions/bossman.ts`.
 
-### Claude Code hooks & verified completion
+### Hooks (Claude Code & Pi) & verified completion
 
 With hooks installed in Claude Code:
 
@@ -193,6 +206,24 @@ With hooks installed in Claude Code:
   exit 0 silently. Hooks never disrupt a session and never create a `.bossman` DB in
   non-bossman projects.
 
+Pi (`@earendil-works/pi-coding-agent`) does not read `.claude/settings.json`, so
+`bossman init` also writes `.pi/extensions/bossman.ts`. Pi auto-discovers it once the
+project is trusted, or load it explicitly with `pi -e .pi/extensions/bossman.ts`:
+
+- **`resources_discover`** registers `.agents/skills/bossman` as a skill path.
+- **`before_agent_start`** injects a compact `bossman prime --compact` brief once per
+  session, and again after `session_compact`; the brief starts with the bridge's agent id
+  and tells the model to pass `--agent <agentId>` (or set `BOSSMAN_AGENT`) so hook
+  ownership matches.
+- **`tool_result`** forwards successful `bash`/`edit`/`write` results to
+  `bossman hook post-tool` to record touched files.
+- **`agent_before_settle`** calls `bossman hook stop`; when it returns
+  `decision: "block"`, the bridge appends a hidden close-guard message and requests
+  continuation. The Go handler caps blocks at **2 per task** (the bridge has an extra
+  safety cap of 8 per session).
+- **Fail-open & isolated:** every handler is wrapped in try/catch and fails silently, and
+  the bridge never writes global `~/.pi` files.
+
 ## Commands
 
 All commands support `--json`. IDs accept unique prefixes (e.g. first 8 chars).
@@ -200,7 +231,7 @@ Set `BOSSMAN_AGENT` or pass `--agent <id>` to identify workers.
 
 | Command | Description |
 |---|---|
-| `init [--no-hooks]` | Create DB, gitignore rule, skill, `AGENTS.md` pointer, and (by default) Claude Code hooks |
+| `init [--no-hooks]` | Create DB, gitignore rule, skill, `AGENTS.md` pointer, and (by default) Claude Code hooks + Pi extension |
 | `prime [--compact] [--hook-json] [--max-tokens N] [--max-memories N] [--max-memory-chars C]` | Session-start brief: counts, active tasks, ready tasks, recent memories, hint |
 | `add "title" [--body s] [--parent id] [--blocked-by id,id] [--kind k] [--label l] [--priority 1-5]` | Create a task (`kind`: `issue`, `spec`, `map`, `ticket`, `milestone`) |
 | `list [--status s] [--label l] [--mine] [--limit N] [--all] [--full]` | List tasks; default limit 50, compact output omits `body` unless `--full` |
@@ -218,7 +249,7 @@ Set `BOSSMAN_AGENT` or pass `--agent <id>` to identify workers.
 | `search "query" [--limit N] [--global]` | Tokenized keyword match over tasks + FTS5 recall over memories |
 | `status [--agents]` | Status counts, active tasks with leases/recent files, recent completions grouped by owner |
 | `export` / `import [paths...]` | Write committable JSONL / ingest JSONL and markdown files |
-| `hook post-tool` / `hook stop` | Hook entrypoints reading Claude Code JSON on stdin (used by scripts installed by `init`) |
+| `hook post-tool` / `hook stop` | Hook entrypoints reading Claude Code JSON on stdin (used by scripts installed by `init` and by the Pi extension bridge) |
 
 Run `bossman --help` or `bossman <command> --help` for exact flags.
 

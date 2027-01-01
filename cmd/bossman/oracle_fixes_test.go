@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"procdexeh/bossman/internal/db"
+	"github.com/procdexeh/bossman/internal/db"
 )
 
 func TestHookPostToolRejectsOutsideEditPathAndNotebookFallback(t *testing.T) {

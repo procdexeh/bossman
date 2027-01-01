@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"procdexeh/bossman/internal/db"
+	"github.com/procdexeh/bossman/internal/db"
 )
 
 func marshalHookPayload(t *testing.T, v map[string]any) string {

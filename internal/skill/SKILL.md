@@ -15,6 +15,6 @@ Loop:
 - Board: `bossman status --agents`
 - Dead owner recovery: `bossman start <id> --force --agent <new-id>` (confirmed dead owner only); voluntarily drop own task: `bossman release <id>`.
 
-Close-out rule before finishing your turn: every task you started is `done`, `fail`, or `release`d — if intentionally left `in_progress` while blocked, `note` the blocker first. Hooks (`bossman init`) auto-record touched `files` and block stop while you hold `in_progress` claims (max 2 blocks): close, `fail`, or `release` before stopping. Never run `sleep` loops to wait on other agents. As a dispatched subagent: do your one assigned task and return its id + result summary to the orchestrator, then stop.
+Close-out rule before finishing your turn: every task you started is `done`, `fail`, or `release`d — if intentionally left `in_progress` while blocked, `note` the blocker first. Hooks (`bossman init`, including the installed Pi extension) auto-record touched `files` and block stop while you hold `in_progress` claims (max 2 blocks): close, `fail`, or `release` before stopping. Never run `sleep` loops to wait on other agents. As a dispatched subagent: do your one assigned task and return its id + result summary to the orchestrator, then stop.
 
 Read default (non-`--json`) output; pass `--json` only when a script/hook parses it, and keep `--limit` small. For exact flags on all subcommands read [references/commands.md](references/commands.md) or run `bossman <cmd> --help`.

@@ -4,16 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/procdexeh/bossman/internal/skill"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"procdexeh/bossman/internal/skill"
 	"strings"
 	"testing"
 	"time"
 
-	"procdexeh/bossman/internal/db"
+	"github.com/procdexeh/bossman/internal/db"
 )
 
 func captureStdout(t *testing.T, fn func() error) (string, error) {
