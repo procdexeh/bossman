@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jmoiron/sqlx"
 	"procdexeh/bossman/internal/db"
@@ -21,7 +22,13 @@ import (
 
 const agentsLine = "Track work and project knowledge with `bossman`; run `bossman prime` at session start."
 
-const sessionStartScript = "#!/bin/sh\nexec bossman prime --json\n"
+const sessionStartScript = "#!/bin/sh\nexec bossman prime --hook-json\n"
+
+const (
+	defaultListLimit     = 50
+	nextReadyLimit       = 5
+	compactBriefMaxChars = 1400
+)
 
 type app struct {
 	json bool
@@ -99,17 +106,17 @@ func printUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage: bossman <command> [flags] [args]
 
 Commands:
-  init        create .bossman/, database, skill install, AGENTS.md pointer
+  init        create .bossman/, database, skill install, AGENTS.md pointer, session-start hook
   prime       one-call session start (counts, active tasks, ready tasks, memories, hint)
   add         create a task
-  list        list tasks
+  list        list tasks (--limit default 50, --all, --full)
   show        show a task with blockers, children, and recent events
-  ready       list unblocked open tasks
+  ready       list unblocked open tasks (--limit default 50, --all, --full)
   next        best next task (own active task, else first ready)
   start       atomically claim a task and print context (--lease, --agent, --force)
   release     return an in_progress task to the open pool (--agent)
-  note        add a progress note (extends lease while in_progress)
-  done        mark a task done (optional --result, --learn)
+  note        add a progress note; prints one-line ack (extends lease while in_progress)
+  done        mark a task done and return next_ready (optional --result, --learn)
   fail        mark a task failed (--reason)
   block       block task A by task B
   unblock     remove block of A by B
@@ -122,13 +129,28 @@ Commands:
   import      import JSONL exports and/or markdown docs
 
 Flag notes:
+  list     --limit N (default 50; 0 = unlimited), --all (same as --limit 0), --full (include body)
+  ready    --limit N (default 50; 0 = unlimited), --all (same as --limit 0), --full (include body)
+  prime    --compact (deterministic brief), --hook-json (Claude Code SessionStart JSON),
+           --max-memories N (default 5; 3 compact), --max-memory-chars C (default 300; 140 compact),
+           --max-tokens N
+  note     human output is one line: noted <task-id> (<event-id>); --json returns
+           {task_id, event_id, lease_until}
+  done     closes the task and includes up to 5 next_ready compact summaries
   start    --lease 30m --agent <id> --force (take over an unexpired lease from a dead agent)
   release  --agent <id>
   recall   --limit N --kind k --tag t --all --global; omit the query (or pass "") for list mode
+  SessionStart script: use 'bossman prime --hook-json' for Claude Code hooks
+           (wraps compact brief in hookSpecificOutput.additionalContext); use
+           'bossman prime --compact' for plain-text output hooks
 
 Examples:
   bossman prime --json
+  bossman prime --compact
+  bossman prime --hook-json
   bossman ready --json
+  bossman ready --all
+  bossman list --limit 20
   bossman start <id> --agent worker-1
   bossman start <id> --force --agent replacement
   bossman recall "auth timeout" --limit 10 --json
@@ -435,21 +457,77 @@ func (a *app) cmdInit(args []string) error {
 	return nil
 }
 
+type hookSpecificOutput struct {
+	HookEventName     string `json:"hookEventName"`
+	AdditionalContext string `json:"additionalContext"`
+}
+
+type hookJSONResult struct {
+	HookSpecificOutput hookSpecificOutput `json:"hookSpecificOutput"`
+}
+
 func (a *app) cmdPrime(args []string) error {
 	fs := newFlagSet("prime")
 	maxTokens := fs.Int("max-tokens", 2000, "approximate token budget for recent memories")
 	agent := fs.String("agent", envAgent(), "agent id")
+	maxMemories := fs.Int("max-memories", 5, "maximum recent memories to include")
+	maxMemoryChars := fs.Int("max-memory-chars", 300, "maximum characters per memory")
+	compact := fs.Bool("compact", false, "print deterministic compact brief")
+	hookJSON := fs.Bool("hook-json", false, "print Claude Code SessionStart hook JSON wrapping the compact brief")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
+	}
+	explicitMaxMemories := false
+	explicitMaxMemoryChars := false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "max-memories":
+			explicitMaxMemories = true
+		case "max-memory-chars":
+			explicitMaxMemoryChars = true
+		}
+	})
+	compactMode := *compact || *hookJSON
+	if compactMode {
+		if !explicitMaxMemories {
+			*maxMemories = 3
+		}
+		if !explicitMaxMemoryChars {
+			*maxMemoryChars = 140
+		}
+	}
+	if *maxMemories < 0 {
+		return errors.New("--max-memories must be >= 0")
+	}
+	if *maxMemoryChars < 0 {
+		return errors.New("--max-memory-chars must be >= 0")
 	}
 	conn, _, err := openStore(false)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	res, err := db.Prime(context.Background(), conn, *maxTokens, resolveAgent(*agent))
+	res, err := db.PrimeWithOptions(context.Background(), conn, db.PrimeOpts{
+		MaxTokens:      *maxTokens,
+		Agent:          resolveAgent(*agent),
+		MaxMemories:    *maxMemories,
+		MaxMemoryChars: *maxMemoryChars,
+	})
 	if err != nil {
 		return err
+	}
+	if *hookJSON {
+		brief := buildCompactBrief(res)
+		return a.printJSON(hookJSONResult{
+			HookSpecificOutput: hookSpecificOutput{
+				HookEventName:     "SessionStart",
+				AdditionalContext: brief,
+			},
+		})
+	}
+	if *compact {
+		fmt.Print(buildCompactBrief(res))
+		return nil
 	}
 	if a.json {
 		return a.printJSON(res)
@@ -467,6 +545,93 @@ func (a *app) cmdPrime(args []string) error {
 	}
 	fmt.Printf("Hint: %s\n", res.Hint)
 	return nil
+}
+
+type compactMemory struct {
+	kind    string
+	content string
+}
+
+func buildCompactBrief(res *db.PrimeResult) string {
+	statusLine := fmt.Sprintf("Status: open=%d in_progress=%d open_blocked=%d done=%d failed=%d",
+		res.Counts["open"], res.Counts["in_progress"], res.OpenBlocked,
+		res.Counts["done"], res.Counts["failed"])
+	memories := make([]compactMemory, 0, len(res.RecentMemories))
+	for _, m := range res.RecentMemories {
+		memories = append(memories, compactMemory{kind: m.Kind, content: singleLine(m.Content)})
+	}
+	render := func(mems []compactMemory) string {
+		var b strings.Builder
+		b.WriteString("# bossman brief\n")
+		b.WriteString("Loop: start <id> --agent <a> -> done <id> --result ... --learn ... | recall \"q\" | status --agents\n")
+		b.WriteString("Rules: never leave a claim open without done/fail/release; never sleep-poll.\n")
+		b.WriteString(statusLine)
+		b.WriteString("\n")
+		active := res.ActiveTasks
+		if len(active) > 3 {
+			active = active[:3]
+		}
+		if len(active) == 0 {
+			b.WriteString("Active: none\n")
+		} else {
+			b.WriteString("Active:\n")
+			for _, t := range active {
+				owner := t.Owner
+				if owner == "" {
+					owner = "-"
+				}
+				fmt.Fprintf(&b, "  %s P%d %s: %s\n", t.ID, t.Priority, owner, singleLine(t.Title))
+			}
+		}
+		ready := res.ReadyTasks
+		if len(ready) > 5 {
+			ready = ready[:5]
+		}
+		if len(ready) == 0 {
+			b.WriteString("Ready: none\n")
+		} else {
+			b.WriteString("Ready:\n")
+			for _, t := range ready {
+				fmt.Fprintf(&b, "  %s P%d %s\n", t.ID, t.Priority, singleLine(t.Title))
+			}
+		}
+		if len(mems) == 0 {
+			b.WriteString("Memories: none\n")
+		} else {
+			b.WriteString("Memories:\n")
+			for _, m := range mems {
+				fmt.Fprintf(&b, "  - [%s] %s\n", m.kind, m.content)
+			}
+		}
+		return b.String()
+	}
+	text := render(memories)
+	// Enforce the compact brief budget by trimming memory content first.
+	for len(text) > compactBriefMaxChars {
+		longest := -1
+		longestRun := 0
+		for i, m := range memories {
+			if n := utf8.RuneCountInString(m.content); n > longestRun {
+				longestRun = n
+				longest = i
+			}
+		}
+		if longest < 0 {
+			break
+		}
+		runes := []rune(memories[longest].content)
+		memories[longest].content = string(runes[:len(runes)-1])
+		text = render(memories)
+	}
+	// Final safety net if non-memory sections alone exceed the budget.
+	for len(text) > compactBriefMaxChars {
+		_, size := utf8.DecodeLastRuneInString(text)
+		if size <= 0 {
+			size = 1
+		}
+		text = text[:len(text)-size]
+	}
+	return text
 }
 
 func (a *app) cmdAdd(args []string) error {
@@ -509,14 +674,72 @@ func (a *app) cmdAdd(args []string) error {
 	return nil
 }
 
+type taskSummary struct {
+	ID         string        `json:"id"`
+	Kind       string        `json:"kind"`
+	Title      string        `json:"title"`
+	Status     string        `json:"status"`
+	Priority   int           `json:"priority"`
+	ParentID   *string       `json:"parent_id"`
+	Labels     db.StringList `json:"labels"`
+	Owner      string        `json:"owner"`
+	Result     string        `json:"result"`
+	LeaseUntil *string       `json:"lease_until"`
+	CreatedAt  string        `json:"created_at"`
+	UpdatedAt  string        `json:"updated_at"`
+	ClosedAt   *string       `json:"closed_at"`
+	LeaseStale bool          `json:"lease_stale"`
+}
+
+func summarizeTask(t db.Task) taskSummary {
+	labels := t.Labels
+	if labels == nil {
+		labels = db.StringList{}
+	}
+	return taskSummary{
+		ID:         t.ID,
+		Kind:       t.Kind,
+		Title:      t.Title,
+		Status:     t.Status,
+		Priority:   t.Priority,
+		ParentID:   t.ParentID,
+		Labels:     labels,
+		Owner:      t.Owner,
+		Result:     t.Result,
+		LeaseUntil: t.LeaseUntil,
+		CreatedAt:  t.CreatedAt,
+		UpdatedAt:  t.UpdatedAt,
+		ClosedAt:   t.ClosedAt,
+		LeaseStale: t.LeaseStale,
+	}
+}
+
+func summarizeTasks(tasks []db.Task) []taskSummary {
+	out := make([]taskSummary, 0, len(tasks))
+	for _, t := range tasks {
+		out = append(out, summarizeTask(t))
+	}
+	return out
+}
+
 func (a *app) cmdList(args []string) error {
 	fs := newFlagSet("list")
 	status := fs.String("status", "", "filter by status")
 	label := fs.String("label", "", "filter by label")
 	mine := fs.Bool("mine", false, "only tasks owned by agent")
 	agent := fs.String("agent", envAgent(), "agent id")
+	limit := fs.Int("limit", defaultListLimit, "max tasks (0 = unlimited)")
+	all := fs.Bool("all", false, "show all tasks (same as --limit 0)")
+	full := fs.Bool("full", false, "include task body in output")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
+	}
+	max := *limit
+	if *all {
+		max = 0
+	}
+	if max < 0 {
+		return errors.New("--limit must be >= 0")
 	}
 	opts := db.ListOpts{Status: *status, Label: *label}
 	if *mine {
@@ -527,14 +750,36 @@ func (a *app) cmdList(args []string) error {
 		return err
 	}
 	defer conn.Close()
-	tasks, err := db.ListTasks(context.Background(), conn, opts)
+	fetchOpts := opts
+	if max > 0 {
+		fetchOpts.Limit = max + 1
+	}
+	tasks, err := db.ListTasks(context.Background(), conn, fetchOpts)
 	if err != nil {
 		return err
 	}
-	if a.json {
-		return a.printJSON(tasks)
+	more := 0
+	if max > 0 && len(tasks) > max {
+		tasks = tasks[:max]
+		total, err := db.CountTasks(context.Background(), conn, opts)
+		if err != nil {
+			return err
+		}
+		more = total - len(tasks)
+		if more < 1 {
+			more = 1
+		}
 	}
-	printTaskLines(tasks)
+	if a.json {
+		if *full {
+			return a.printJSON(tasks)
+		}
+		return a.printJSON(summarizeTasks(tasks))
+	}
+	printTaskLinesOpt(tasks, *full)
+	if more > 0 {
+		fmt.Printf("... +%d more (use --limit %d or --all)\n", more, len(tasks)+more)
+	}
 	return nil
 }
 
@@ -600,26 +845,58 @@ func (a *app) cmdShow(args []string) error {
 
 func (a *app) cmdReady(args []string) error {
 	fs := newFlagSet("ready")
+	limit := fs.Int("limit", defaultListLimit, "max tasks (0 = unlimited)")
+	all := fs.Bool("all", false, "show all tasks (same as --limit 0)")
+	full := fs.Bool("full", false, "include task body in output")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
+	}
+	max := *limit
+	if *all {
+		max = 0
+	}
+	if max < 0 {
+		return errors.New("--limit must be >= 0")
 	}
 	conn, _, err := openStore(false)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
-	tasks, err := db.Ready(context.Background(), conn, 0)
+	fetchLimit := 0
+	if max > 0 {
+		fetchLimit = max + 1
+	}
+	tasks, err := db.Ready(context.Background(), conn, fetchLimit)
 	if err != nil {
 		return err
 	}
+	more := 0
+	if max > 0 && len(tasks) > max {
+		tasks = tasks[:max]
+		total, err := db.CountReady(context.Background(), conn)
+		if err != nil {
+			return err
+		}
+		more = total - len(tasks)
+		if more < 1 {
+			more = 1
+		}
+	}
 	if a.json {
-		return a.printJSON(tasks)
+		if *full {
+			return a.printJSON(tasks)
+		}
+		return a.printJSON(summarizeTasks(tasks))
 	}
 	if len(tasks) == 0 {
 		fmt.Println("no ready tasks")
 		return nil
 	}
-	printTaskLines(tasks)
+	printTaskLinesOpt(tasks, *full)
+	if more > 0 {
+		fmt.Printf("... +%d more (use --limit %d or --all)\n", more, len(tasks)+more)
+	}
 	return nil
 }
 
@@ -728,6 +1005,12 @@ func (a *app) cmdRelease(args []string) error {
 	return nil
 }
 
+type noteResult struct {
+	TaskID     string  `json:"task_id"`
+	EventID    string  `json:"event_id"`
+	LeaseUntil *string `json:"lease_until"`
+}
+
 func (a *app) cmdNote(args []string) error {
 	fs := newFlagSet("note")
 	agent := fs.String("agent", envAgent(), "agent id")
@@ -749,10 +1032,15 @@ func (a *app) cmdNote(args []string) error {
 		return err
 	}
 	if a.json {
-		return a.printJSON(map[string]any{"task": task, "event": ev})
+		return a.printJSON(noteResult{TaskID: task.ID, EventID: ev.ID, LeaseUntil: task.LeaseUntil})
 	}
-	fmt.Printf("noted %s: %s\n", task.ID, singleLine(text))
+	fmt.Printf("noted %s (%s)\n", task.ID, ev.ID)
 	return nil
+}
+
+type doneResult struct {
+	Task      *db.Task      `json:"task"`
+	NextReady []taskSummary `json:"next_ready"`
 }
 
 func (a *app) cmdDone(args []string) error {
@@ -772,25 +1060,21 @@ func (a *app) cmdDone(args []string) error {
 		return err
 	}
 	defer conn.Close()
-	task, learned, err := db.DoneTask(context.Background(), conn, pos[0], *result, *learn, resolveAgent(*agent))
+	ctx := context.Background()
+	task, _, err := db.DoneTask(ctx, conn, pos[0], *result, *learn, resolveAgent(*agent))
+	if err != nil {
+		return err
+	}
+	nextReady, err := db.Ready(ctx, conn, nextReadyLimit)
 	if err != nil {
 		return err
 	}
 	if a.json {
-		return a.printJSON(task)
+		return a.printJSON(doneResult{Task: task, NextReady: summarizeTasks(nextReady)})
 	}
-	if task.Result != "" {
-		fmt.Printf("done %s: %s\n", task.ID, singleLine(task.Result))
-	} else {
-		fmt.Printf("done %s\n", task.ID)
-	}
-	if learned != nil {
-		if learned.Created {
-			fmt.Printf("learned %s (new learning memory)\n", learned.ID)
-		} else {
-			fmt.Printf("learned %s (existing learning memory)\n", learned.ID)
-		}
-	}
+	fmt.Printf("done %s %s\n", task.ID, singleLine(task.Title))
+	fmt.Println("Next ready:")
+	printTaskLines(nextReady)
 	return nil
 }
 
@@ -1132,6 +1416,10 @@ func (a *app) cmdImport(args []string) error {
 }
 
 func printTaskLines(tasks []db.Task) {
+	printTaskLinesOpt(tasks, false)
+}
+
+func printTaskLinesOpt(tasks []db.Task, includeBody bool) {
 	if len(tasks) == 0 {
 		fmt.Println("  (none)")
 		return
@@ -1148,6 +1436,9 @@ func printTaskLines(tasks []db.Task) {
 			line += fmt.Sprintf(" labels=%s", strings.Join(t.Labels, ","))
 		}
 		fmt.Println(line)
+		if includeBody && t.Body != "" {
+			fmt.Printf("    %s\n", firstLine(t.Body))
+		}
 	}
 }
 

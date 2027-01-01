@@ -1,0 +1,265 @@
+{
+  "root": "/tmp/bossman-bench/p0-ab-200844",
+  "payloads": {
+    "old": {
+      "list --json": {
+        "rc": 0,
+        "bytes": 38823,
+        "approx_tokens_chars_div_4": 9706
+      },
+      "ready --json": {
+        "rc": 0,
+        "bytes": 38117,
+        "approx_tokens_chars_div_4": 9529
+      },
+      "note --json": {
+        "rc": 0,
+        "bytes": 937,
+        "approx_tokens_chars_div_4": 234
+      },
+      "prime default (no --json)": {
+        "rc": 0,
+        "bytes": 1183,
+        "approx_tokens_chars_div_4": 296
+      },
+      "prime --json": {
+        "rc": 0,
+        "bytes": 5882,
+        "approx_tokens_chars_div_4": 1470
+      },
+      "done --json": {
+        "rc": 0,
+        "bytes": 693,
+        "approx_tokens_chars_div_4": 173
+      }
+    },
+    "new": {
+      "list --json": {
+        "rc": 0,
+        "bytes": 20093,
+        "approx_tokens_chars_div_4": 5023
+      },
+      "ready --json": {
+        "rc": 0,
+        "bytes": 20093,
+        "approx_tokens_chars_div_4": 5023
+      },
+      "note --json": {
+        "rc": 0,
+        "bytes": 108,
+        "approx_tokens_chars_div_4": 27
+      },
+      "prime default (no --json)": {
+        "rc": 0,
+        "bytes": 1183,
+        "approx_tokens_chars_div_4": 296
+      },
+      "prime --json": {
+        "rc": 0,
+        "bytes": 5882,
+        "approx_tokens_chars_div_4": 1470
+      },
+      "prime --compact": {
+        "rc": 0,
+        "bytes": 895,
+        "approx_tokens_chars_div_4": 224
+      },
+      "prime --hook-json": {
+        "rc": 0,
+        "bytes": 1011,
+        "approx_tokens_chars_div_4": 253
+      },
+      "done --json": {
+        "rc": 0,
+        "bytes": 2930,
+        "approx_tokens_chars_div_4": 732
+      }
+    },
+    "human_done_cmp": {
+      "old_human_done": {
+        "bytes": 36,
+        "preview": "done bm_dcruncphp8pl6dd699bg: fixed\n"
+      },
+      "new_human_done": {
+        "bytes": 437,
+        "preview": "done bm_dcrundhhp8pl7kh9bk20 Task 9 implement auth token handler\nNext ready:\n  bm_dcrund9hp8pl7g79it70 [open] P3 Task 0 implement auth token handler\n  bm_dcrund9hp8pl7gmg067g [open] P3 Task 1 implement auth token handler\n  bm_dcrundhhp8pl7h2jc7gg [open] P3 Task 2 implement auth token handler\n  bm_dcrundhhp8pl7hgoul0g [open] P3 Task 3 implement auth token handler\n  bm_dcrundhhp8pl7i1c5pj0 [open] P3 Task 4 implement auth token handler\n"
+      }
+    }
+  },
+  "s1": [
+    {
+      "label": "old",
+      "rep": 1,
+      "rc": 0,
+      "wall_s": 102.14,
+      "tests_passed": 4,
+      "tasks_done_in_db": 4,
+      "tasks_in_progress_left": 0,
+      "extra_poll_calls_after_first_done": 0,
+      "bossman_output_chars_read_into_context": 40306,
+      "metrics": {
+        "messages": 16,
+        "input": 26802,
+        "cacheRead": 305408,
+        "output": 13402,
+        "totalTokens": 345612,
+        "cost_usd": 0.012978,
+        "max_context_tokens": 31404,
+        "tool_calls": 21,
+        "tool_errors": 2,
+        "coord_tool_calls": 9,
+        "coord_result_chars": 9935,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 9,
+        "tool_names": {
+          "read": 2,
+          "bash": 19
+        },
+        "commands_sample": [
+          "cd /private/tmp/bossman-bench/p0-ab-200844/s1-old-r1 && ls -la && git status && git log --oneline -5",
+          "cd /private/tmp/bossman-bench/p0-ab-200844/s1-old-r1 && find . -path ./.git -prune -o -type f -print | sort && cat .env && cat go.mod",
+          "cd /private/tmp/bossman-bench/p0-ab-200844/s1-old-r1 && bossman prime && echo \"---STATUS---\" && bossman status --agents",
+          "cd /private/tmp/bossman-bench/p0-ab-200844/s1-old-r1 && bossman show bm_dcrune1hp8pl8vsoi5j0",
+          "cd /private/tmp/bossman-bench/p0-ab-200844/s1-old-r1 && bossman start bm_dcrune1hp8pl8rhkj580 --agent lead-1"
+        ],
+        "total_model_tokens": 345612
+      }
+    },
+    {
+      "label": "new",
+      "rep": 1,
+      "rc": 0,
+      "wall_s": 83.16,
+      "tests_passed": 4,
+      "tasks_done_in_db": 4,
+      "tasks_in_progress_left": 0,
+      "extra_poll_calls_after_first_done": 0,
+      "bossman_output_chars_read_into_context": 25593,
+      "metrics": {
+        "messages": 19,
+        "input": 17880,
+        "cacheRead": 251648,
+        "output": 10189,
+        "totalTokens": 279717,
+        "cost_usd": 0.00955,
+        "max_context_tokens": 21390,
+        "tool_calls": 22,
+        "tool_errors": 1,
+        "coord_tool_calls": 9,
+        "coord_result_chars": 21674,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 9,
+        "tool_names": {
+          "read": 1,
+          "bash": 16,
+          "write": 5
+        },
+        "commands_sample": [
+          "cd /tmp/bossman-bench/p0-ab-200844/s1-new-r1 && ls -la && find . -maxdepth 2 -type f | head -50 && echo \"AGENT=$BOSSMAN_AGENT\"",
+          "cd /tmp/bossman-bench/p0-ab-200844/s1-new-r1 && find cmd internal -type f | sort && echo \"---\" && cat .env && echo \"---\" && cat go.mod",
+          "cd /tmp/bossman-bench/p0-ab-200844/s1-new-r1 && bossman prime && echo \"---READY---\" && bossman ready",
+          "cd /tmp/bossman-bench/p0-ab-200844/s1-new-r1 && bossman list --all 2>/dev/null || bossman list",
+          "cd /tmp/bossman-bench/p0-ab-200844/s1-new-r1 && bossman start bm_dcrune1hp8pl8r88nhl0 --agent lead-1",
+          "cd /tmp/bossman-bench/p0-ab-200844/s1-new-r1 && gofmt -w internal/database/import.go && go test ./internal/database ./internal/scraper -v"
+        ],
+        "total_model_tokens": 279717
+      }
+    },
+    {
+      "label": "old",
+      "rep": 2,
+      "rc": 0,
+      "wall_s": 67.61,
+      "tests_passed": 4,
+      "tasks_done_in_db": 4,
+      "tasks_in_progress_left": 0,
+      "extra_poll_calls_after_first_done": 0,
+      "bossman_output_chars_read_into_context": 28233,
+      "metrics": {
+        "messages": 22,
+        "input": 28429,
+        "cacheRead": 414976,
+        "output": 6439,
+        "totalTokens": 449844,
+        "cost_usd": 0.009373,
+        "max_context_tokens": 27019,
+        "tool_calls": 29,
+        "tool_errors": 2,
+        "coord_tool_calls": 11,
+        "coord_result_chars": 15288,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 11,
+        "tool_names": {
+          "read": 2,
+          "bash": 21,
+          "edit": 2,
+          "write": 4
+        },
+        "commands_sample": [
+          "ls -la && env | grep -i bossman && git status --short && git log --oneline -5",
+          "find . -path ./.git -prune -o -path ./.bossman -prune -o -type f -print | sort",
+          "bossman prime; echo ---; bossman ready",
+          "for f in internal/database/*.go internal/scraper/*.go internal/server/*.go cmd/*/*.go go.mod; do echo ==== $f; sed -n '1,240p' \"$f\"; done",
+          "cat .env; cat .gitignore; ls -la .bossman; find .bossman -maxdepth 2 -type f -print",
+          "bossman show bm_dcruo8hhp8plcmem2hmg; echo ---; bossman list --json",
+          "bossman start bm_dcruo8hhp8plcho0g0u0 --agent lead-1",
+          "gofmt -w internal/database/migrate.go internal/database/db.go internal/database/store.go && go test ./internal/database -run TestBenchT1Store -v",
+          "go test internal/database/db.go internal/database/migrate.go internal/database/store.go internal/database/store_bench_test.go -run TestBenchT1Store -v",
+          "bossman start bm_dcruo8hhp8plcj84oc4g --agent lead-1",
+          "gofmt -w internal/scraper/csv.go && go test internal/scraper/csv.go internal/scraper/csv_bench_test.go -run TestBenchT2CSV -v",
+          "bossman start bm_dcruo8hhp8plckplf370 --agent lead-1",
+          "bossman start bm_dcruo8hhp8plcmem2hmg --agent lead-1",
+          "gofmt -w internal/database/import.go && go test ./internal/database ./internal/scraper -v",
+          "go test ./... 2>&1 | head -100"
+        ],
+        "total_model_tokens": 449844
+      }
+    },
+    {
+      "label": "new",
+      "rep": 2,
+      "rc": 0,
+      "wall_s": 87.05,
+      "tests_passed": 4,
+      "tasks_done_in_db": 4,
+      "tasks_in_progress_left": 0,
+      "extra_poll_calls_after_first_done": 0,
+      "bossman_output_chars_read_into_context": 13016,
+      "metrics": {
+        "messages": 18,
+        "input": 22910,
+        "cacheRead": 299776,
+        "output": 11152,
+        "totalTokens": 333838,
+        "cost_usd": 0.011027,
+        "max_context_tokens": 25904,
+        "tool_calls": 25,
+        "tool_errors": 0,
+        "coord_tool_calls": 7,
+        "coord_result_chars": 7373,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 7,
+        "tool_names": {
+          "read": 1,
+          "bash": 18,
+          "write": 5,
+          "edit": 1
+        },
+        "commands_sample": [
+          "ls -la && env | grep -i bossman && find . -maxdepth 2 -type f | head -100",
+          "find . -type f -not -path './.git/*' -not -path './.jj/*' -not -path './.bossman/*' | sort",
+          "bossman prime && echo \"---READY---\" && bossman ready && echo \"---LIST---\" && bossman list 2>/dev/null || bossman --help",
+          "for id in bm_dcruo8hhp8plci434nng bm_dcruo8hhp8plcjjnug30 bm_dcruo8hhp8plcl0iscsg bm_dcruo8hhp8plcmnptbvg; do echo \"=== $id ===\"; bossman show $id; done",
+          "cat go.mod && git log --oneline -10 && cat .env",
+          "bossman start bm_dcruo8hhp8plci434nng --agent lead-1 && bossman recall \"chassis migration store\" --limit 5",
+          "go test ./internal/database/db.go ./internal/database/migrate.go ./internal/database/store.go ./internal/database/store_bench_test.go -run TestBenchT1Store -v",
+          "go test ./internal/scraper/csv.go ./internal/scraper/csv_bench_test.go -run TestBenchT2CSV -v",
+          "go test ./internal/scraper -run 'TestBenchT[23]' -v",
+          "go test ./internal/database ./internal/scraper -v",
+          "go vet ./internal/database ./internal/scraper"
+        ],
+        "total_model_tokens": 333838
+      }
+    }
+  ]
+}

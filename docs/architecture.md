@@ -15,6 +15,25 @@ product rationale and phases.
 - `init` creates `.bossman/`, ensures the gitignore entry, and installs the skill and
   session-start script.
 
+## Output contract
+
+- `list` and `ready` cap output at 50 tasks by default; `--limit 0` or `--all` is
+  unlimited. Human output is one compact line per task. `--json` returns a top-level
+  array of compact task summaries omitting `body`, `branch`, and `worktree`; `--full`
+  returns full task objects including `body`. When capped, human output ends with
+  `... +K more (use --limit N or --all)`.
+- `note <id> "text"` prints one line: `noted <task-id> (<event-id>)`. `note --json`
+  returns `{"task_id", "event_id", "lease_until"}` rather than the full task/event.
+- `done` prints `done <id> <title>` followed by a `Next ready:` section (up to 5 compact
+  ready tasks, or `  (none)`). `done --json` returns `{"task": <full updated task>,
+  "next_ready": [<compact summaries without body>]}`.
+- `prime --compact` prints a deterministic, timestamp-free brief (static lines first,
+  target <=1,400 chars, memory content trimmed first if needed). Compact mode defaults
+  to 3 memories of 140 chars each; normal mode honors `--max-memories` (default 5) and
+  `--max-memory-chars` (default 300). `prime --hook-json` wraps the compact brief as
+  Claude Code SessionStart JSON: `hookSpecificOutput.additionalContext` with
+  `hookEventName: "SessionStart"`.
+
 ## Storage and schema v2
 
 `internal/db` owns a single SQLite database per project with WAL, `busy_timeout`,
@@ -75,8 +94,9 @@ per-owner active/done summaries.
   over memories. A dedicated task FTS index is deferred.
 - `recall` supports `--limit`, `--kind`, `--tag`, `--all`, and `--global`; `--all`
   or an empty query lists non-superseded memories (full content) without FTS syntax.
-- `prime` assembles a token-bounded session brief (active task, inbox, recent
-  learnings, hint) constrained by `--max-tokens`.
+- `prime` assembles a token-bounded session brief (active task, ready tasks, recent
+  memories, hint) constrained by `--max-tokens`, `--max-memories`, and
+  `--max-memory-chars`; `--compact` emits the deterministic terse brief.
 - No embeddings, vectors, or hybrid search in the MVP.
 
 ## Git-facing artifacts and ingestion
@@ -95,7 +115,8 @@ per-owner active/done summaries.
 - `bossman init` installs both to `.agents/skills/bossman/` and
   `.claude/skills/bossman/` (preserving `references/commands.md`), and writes
   `.bossman/session-start.sh` running
-  `exec bossman prime --json`.
+  `exec bossman prime --hook-json` (Claude Code SessionStart JSON wrapping the compact
+  brief; plain-text output hooks can use `bossman prime --compact`).
 - `AGENTS.md` gets a single pointer line to `bossman prime` and the skill.
 
 ## Deferred (Phase 5+)

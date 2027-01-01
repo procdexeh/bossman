@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -311,6 +312,13 @@ func TestCLIRecallListModeAndHelp(t *testing.T) {
 		"bossman recall --all --limit 50 --json",
 		"bossman status --agents",
 		"bossman list --status done --json",
+		"bossman prime --compact",
+		"bossman prime --hook-json",
+		"--max-memories",
+		"--max-memory-chars",
+		"--limit N",
+		"--full",
+		"next_ready",
 	} {
 		if !strings.Contains(helpOut, want) {
 			t.Errorf("help output missing %q:\n%s", want, helpOut)
@@ -436,5 +444,447 @@ func TestInitInstallsProgressiveDisclosureSkill(t *testing.T) {
 		if err != nil || string(b2) != skill.CommandsRef {
 			t.Fatalf("installed reference mismatch at %s: err=%v", refPath, err)
 		}
+	}
+}
+
+func TestCLIListLimitCompactAndFull(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "bossman.db")
+	t.Setenv("BOSSMAN_DB", dbPath)
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer conn.Close()
+	ctx := context.Background()
+	for i := 0; i < 55; i++ {
+		if _, err := db.AddTask(ctx, conn, db.AddTaskInput{
+			Title:    fmt.Sprintf("task %02d", i),
+			Body:     fmt.Sprintf("body-%02d", i),
+			Priority: 3,
+		}); err != nil {
+			t.Fatalf("AddTask %d: %v", i, err)
+		}
+	}
+	capture := func(args ...string) string {
+		t.Helper()
+		out, err := captureStdout(t, func() error { return run(args) })
+		if err != nil {
+			t.Fatalf("run %v: %v", args, err)
+		}
+		return out
+	}
+
+	human := capture("list")
+	lines := strings.Split(strings.TrimSpace(human), "\n")
+	if len(lines) != 51 {
+		t.Fatalf("list default lines = %d, want 50 tasks + footer: %s", len(lines), human)
+	}
+	if !strings.Contains(human, "... +5 more") || !strings.Contains(human, "--all") {
+		t.Errorf("list default output missing +5 more footer:\n%s", human)
+	}
+
+	var compact []map[string]any
+	if err := json.Unmarshal([]byte(capture("list", "--json")), &compact); err != nil {
+		t.Fatalf("decode list --json: %v", err)
+	}
+	if len(compact) != 50 {
+		t.Fatalf("list --json len = %d, want 50", len(compact))
+	}
+	for _, item := range compact {
+		if _, ok := item["body"]; ok {
+			t.Fatalf("compact list item includes body: %+v", item)
+		}
+		if _, ok := item["branch"]; ok {
+			t.Fatalf("compact list item includes branch: %+v", item)
+		}
+		if _, ok := item["worktree"]; ok {
+			t.Fatalf("compact list item includes worktree: %+v", item)
+		}
+		for _, key := range []string{"id", "status", "labels", "owner", "result"} {
+			if _, ok := item[key]; !ok {
+				t.Fatalf("compact list item missing %q: %+v", key, item)
+			}
+		}
+	}
+
+	var full []map[string]any
+	if err := json.Unmarshal([]byte(capture("list", "--json", "--full")), &full); err != nil {
+		t.Fatalf("decode list --json --full: %v", err)
+	}
+	if len(full) != 50 {
+		t.Fatalf("list --json --full len = %d, want 50", len(full))
+	}
+	for _, item := range full {
+		body, ok := item["body"].(string)
+		if !ok || body == "" {
+			t.Fatalf("full list item missing body: %+v", item)
+		}
+	}
+
+	var all []map[string]any
+	if err := json.Unmarshal([]byte(capture("list", "--json", "--all")), &all); err != nil {
+		t.Fatalf("decode list --json --all: %v", err)
+	}
+	if len(all) != 55 {
+		t.Fatalf("list --json --all len = %d, want 55", len(all))
+	}
+	var zero []map[string]any
+	if err := json.Unmarshal([]byte(capture("list", "--json", "--limit", "0")), &zero); err != nil {
+		t.Fatalf("decode list --json --limit 0: %v", err)
+	}
+	if len(zero) != 55 {
+		t.Fatalf("list --json --limit 0 len = %d, want 55", len(zero))
+	}
+	allHuman := capture("list", "--all")
+	if strings.Contains(allHuman, "more (use --limit") {
+		t.Errorf("list --all should not print capped footer:\n%s", allHuman)
+	}
+	if got := len(strings.Split(strings.TrimSpace(allHuman), "\n")); got != 55 {
+		t.Errorf("list --all lines = %d, want 55", got)
+	}
+}
+
+func TestCLIReadyLimit(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "bossman.db")
+	t.Setenv("BOSSMAN_DB", dbPath)
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer conn.Close()
+	ctx := context.Background()
+	for i := 0; i < 55; i++ {
+		if _, err := db.AddTask(ctx, conn, db.AddTaskInput{
+			Title:    fmt.Sprintf("ready %02d", i),
+			Body:     fmt.Sprintf("body-%02d", i),
+			Priority: (i % 5) + 1,
+		}); err != nil {
+			t.Fatalf("AddTask %d: %v", i, err)
+		}
+	}
+	capture := func(args ...string) string {
+		t.Helper()
+		out, err := captureStdout(t, func() error { return run(args) })
+		if err != nil {
+			t.Fatalf("run %v: %v", args, err)
+		}
+		return out
+	}
+
+	human := capture("ready")
+	if !strings.Contains(human, "... +5 more") {
+		t.Errorf("ready default output missing +5 more footer:\n%s", human)
+	}
+	var limited []map[string]any
+	if err := json.Unmarshal([]byte(capture("ready", "--limit", "3", "--json")), &limited); err != nil {
+		t.Fatalf("decode ready --limit 3 --json: %v", err)
+	}
+	if len(limited) != 3 {
+		t.Fatalf("ready --limit 3 len = %d, want 3", len(limited))
+	}
+	for _, item := range limited {
+		if _, ok := item["body"]; ok {
+			t.Fatalf("compact ready item includes body: %+v", item)
+		}
+	}
+	var all []map[string]any
+	if err := json.Unmarshal([]byte(capture("ready", "--all", "--json")), &all); err != nil {
+		t.Fatalf("decode ready --all --json: %v", err)
+	}
+	if len(all) != 55 {
+		t.Fatalf("ready --all len = %d, want 55", len(all))
+	}
+	var zero []map[string]any
+	if err := json.Unmarshal([]byte(capture("ready", "--limit", "0", "--json")), &zero); err != nil {
+		t.Fatalf("decode ready --limit 0 --json: %v", err)
+	}
+	if len(zero) != 55 {
+		t.Fatalf("ready --limit 0 len = %d, want 55", len(zero))
+	}
+}
+
+func TestCLINoteTerseOutput(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "bossman.db")
+	t.Setenv("BOSSMAN_DB", dbPath)
+	capture := func(args ...string) (string, error) {
+		return captureStdout(t, func() error { return run(args) })
+	}
+	addTask := func(title, body string) db.Task {
+		t.Helper()
+		out, err := capture("add", title, "--body", body, "--json")
+		if err != nil {
+			t.Fatalf("add: %v", err)
+		}
+		var task db.Task
+		if err := json.Unmarshal([]byte(out), &task); err != nil {
+			t.Fatalf("decode add: %v", err)
+		}
+		return task
+	}
+	task := addTask("note task title", "secret body should not print")
+	if _, err := capture("start", task.ID, "--agent", "alice"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	human, err := capture("note", task.ID, "progress update")
+	if err != nil {
+		t.Fatalf("note: %v", err)
+	}
+	if strings.Count(human, "\n") != 1 {
+		t.Fatalf("note human output = %q, want single line", human)
+	}
+	line := strings.TrimSpace(human)
+	if !strings.HasPrefix(line, "noted "+task.ID+" (") || !strings.HasSuffix(line, ")") {
+		t.Fatalf("note human output = %q, want noted <id> (<event-id>)", line)
+	}
+	if strings.Contains(human, "secret body") || strings.Contains(human, "progress update") {
+		t.Fatalf("note human output leaked task/body content: %q", human)
+	}
+
+	noteOut, err := capture("note", task.ID, "second update", "--json")
+	if err != nil {
+		t.Fatalf("note --json: %v", err)
+	}
+	var note map[string]any
+	if err := json.Unmarshal([]byte(noteOut), &note); err != nil {
+		t.Fatalf("decode note --json: %v", err)
+	}
+	if len(note) != 3 {
+		t.Fatalf("note --json keys = %v, want exactly task_id, event_id, lease_until", note)
+	}
+	if note["task_id"] != task.ID {
+		t.Errorf("note --json task_id = %v, want %s", note["task_id"], task.ID)
+	}
+	if ev, _ := note["event_id"].(string); ev == "" {
+		t.Errorf("note --json event_id missing/empty: %v", note)
+	}
+	if lease, ok := note["lease_until"].(string); !ok || lease == "" {
+		t.Errorf("note --json lease_until = %v, want non-empty string for in_progress task", note["lease_until"])
+	}
+
+	openTask := addTask("open note task", "")
+	openOut, err := capture("note", openTask.ID, "note on open", "--json")
+	if err != nil {
+		t.Fatalf("note open --json: %v", err)
+	}
+	var openNote map[string]any
+	if err := json.Unmarshal([]byte(openOut), &openNote); err != nil {
+		t.Fatalf("decode open note --json: %v", err)
+	}
+	if lease, present := openNote["lease_until"]; !present || lease != nil {
+		t.Errorf("open task note lease_until = %v present=%v, want explicit null", lease, present)
+	}
+}
+
+func TestCLIDoneReturnsNextReady(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "bossman.db")
+	t.Setenv("BOSSMAN_DB", dbPath)
+	capture := func(args ...string) (string, error) {
+		return captureStdout(t, func() error { return run(args) })
+	}
+	addTask := func(title, body string) db.Task {
+		t.Helper()
+		args := []string{"add", title, "--json"}
+		if body != "" {
+			args = []string{"add", title, "--body", body, "--json"}
+		}
+		out, err := capture(args...)
+		if err != nil {
+			t.Fatalf("add: %v", err)
+		}
+		var task db.Task
+		if err := json.Unmarshal([]byte(out), &task); err != nil {
+			t.Fatalf("decode add: %v", err)
+		}
+		return task
+	}
+
+	// Human done output includes the newly unblocked task in Next ready.
+	a := addTask("blocked human task", "A body")
+	b := addTask("blocker human task", "B body")
+	if _, err := capture("block", a.ID, b.ID); err != nil {
+		t.Fatalf("block: %v", err)
+	}
+	human, err := capture("done", b.ID, "--result", "fixed")
+	if err != nil {
+		t.Fatalf("done human: %v", err)
+	}
+	if !strings.Contains(human, "done "+b.ID+" "+b.Title) {
+		t.Errorf("done human output missing confirmation line:\n%s", human)
+	}
+	if !strings.Contains(human, "Next ready:") || !strings.Contains(human, a.ID) {
+		t.Errorf("done human output missing next ready task %s:\n%s", a.ID, human)
+	}
+
+	// JSON done output returns full task plus compact next_ready summaries.
+	a2 := addTask("blocked json task", "A2 secret body")
+	b2 := addTask("blocker json task", "B2 body")
+	if _, err := capture("block", a2.ID, b2.ID); err != nil {
+		t.Fatalf("block 2: %v", err)
+	}
+	doneOut, err := capture("done", b2.ID, "--result", "fixed json", "--json")
+	if err != nil {
+		t.Fatalf("done --json: %v", err)
+	}
+	var res struct {
+		Task      db.Task          `json:"task"`
+		NextReady []map[string]any `json:"next_ready"`
+	}
+	if err := json.Unmarshal([]byte(doneOut), &res); err != nil {
+		t.Fatalf("decode done --json: %v", err)
+	}
+	if res.Task.ID != b2.ID || res.Task.Status != "done" || res.Task.Body != "B2 body" {
+		t.Errorf("done --json task = %+v, want full updated task %s with body", res.Task, b2.ID)
+	}
+	found := false
+	for _, item := range res.NextReady {
+		if _, hasBody := item["body"]; hasBody {
+			t.Errorf("next_ready item includes body: %+v", item)
+		}
+		if item["id"] == a2.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("done --json next_ready = %+v, want task %s", res.NextReady, a2.ID)
+	}
+}
+
+func TestCLIPrimeCompactDeterministicAndBounded(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "bossman.db")
+	t.Setenv("BOSSMAN_DB", dbPath)
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer conn.Close()
+	ctx := context.Background()
+	longMemory := strings.Repeat("long memory content ", 30)
+	for i := 0; i < 20; i++ {
+		if _, err := db.Remember(ctx, conn, db.RememberInput{
+			Content: fmt.Sprintf("memory %02d %s", i, longMemory),
+			Kind:    "fact",
+		}); err != nil {
+			t.Fatalf("Remember %d: %v", i, err)
+		}
+	}
+	for i := 0; i < 10; i++ {
+		task, err := db.AddTask(ctx, conn, db.AddTaskInput{
+			Title:    fmt.Sprintf("active task %02d %s", i, strings.Repeat("work ", 8)),
+			Body:     strings.Repeat("body ", 50),
+			Priority: 2,
+		})
+		if err != nil {
+			t.Fatalf("AddTask %d: %v", i, err)
+		}
+		if _, err := db.StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false); err != nil {
+			t.Fatalf("StartTask %d: %v", i, err)
+		}
+	}
+
+	first, err := captureStdout(t, func() error { return run([]string{"prime", "--compact"}) })
+	if err != nil {
+		t.Fatalf("prime --compact: %v", err)
+	}
+	second, err := captureStdout(t, func() error { return run([]string{"prime", "--compact"}) })
+	if err != nil {
+		t.Fatalf("prime --compact second run: %v", err)
+	}
+	if first != second {
+		t.Errorf("prime --compact not deterministic:\nfirst: %q\nsecond: %q", first, second)
+	}
+	if !strings.Contains(first, "Status:") {
+		t.Errorf("prime --compact missing Status line:\n%s", first)
+	}
+	if len(first) > 1400 {
+		t.Errorf("prime --compact len = %d, want <= 1400", len(first))
+	}
+	if got := strings.Count(first, "  - ["); got > 3 {
+		t.Errorf("prime --compact memories = %d, want <= 3 default", got)
+	}
+
+	// Normal prime honors --max-memories and --max-memory-chars.
+	normal, err := captureStdout(t, func() error {
+		return run([]string{"prime", "--json", "--max-memories", "2", "--max-memory-chars", "20"})
+	})
+	if err != nil {
+		t.Fatalf("prime --json caps: %v", err)
+	}
+	var res db.PrimeResult
+	if err := json.Unmarshal([]byte(normal), &res); err != nil {
+		t.Fatalf("decode prime --json: %v", err)
+	}
+	if len(res.RecentMemories) != 2 {
+		t.Fatalf("prime --max-memories 2 returned %d memories, want 2", len(res.RecentMemories))
+	}
+	for _, m := range res.RecentMemories {
+		if got := len([]rune(m.Content)); got > 20 {
+			t.Errorf("memory content runes = %d, want <= 20: %q", got, m.Content)
+		}
+	}
+}
+
+func TestCLIPrimeHookJSON(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "bossman.db")
+	t.Setenv("BOSSMAN_DB", dbPath)
+	capture := func(args ...string) string {
+		t.Helper()
+		out, err := captureStdout(t, func() error { return run(args) })
+		if err != nil {
+			t.Fatalf("run %v: %v", args, err)
+		}
+		return out
+	}
+	if out, err := captureStdout(t, func() error { return run([]string{"add", "hook task", "--json"}) }); err != nil {
+		t.Fatalf("add: %v (%s)", err, out)
+	}
+	if _, err := captureStdout(t, func() error { return run([]string{"remember", "hook memory fact --kind fact"}) }); err != nil {
+		t.Fatalf("remember: %v", err)
+	}
+	compact := capture("prime", "--compact")
+	hookOut := capture("prime", "--hook-json")
+	var hook struct {
+		HookSpecificOutput struct {
+			HookEventName     string `json:"hookEventName"`
+			AdditionalContext string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(hookOut), &hook); err != nil {
+		t.Fatalf("decode prime --hook-json %q: %v", hookOut, err)
+	}
+	if hook.HookSpecificOutput.HookEventName != "SessionStart" {
+		t.Errorf("hookEventName = %q, want SessionStart", hook.HookSpecificOutput.HookEventName)
+	}
+	if strings.TrimSpace(hook.HookSpecificOutput.AdditionalContext) == "" {
+		t.Fatal("additionalContext is empty")
+	}
+	if hook.HookSpecificOutput.AdditionalContext != compact {
+		t.Errorf("additionalContext = %q, want compact brief %q", hook.HookSpecificOutput.AdditionalContext, compact)
+	}
+}
+
+func TestInitWritesHookJSONSessionStartScript(t *testing.T) {
+	t.Setenv("BOSSMAN_DB", "")
+	repoDir := t.TempDir()
+	t.Chdir(repoDir)
+	if out, err := exec.Command("git", "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git init unavailable: %v (%s)", err, out)
+	}
+	if _, err := captureStdout(t, func() error { return (&app{}).cmdInit(nil) }); err != nil {
+		t.Fatalf("cmdInit: %v", err)
+	}
+	scriptPath := filepath.Join(repoDir, ".bossman", "session-start.sh")
+	data, err := os.ReadFile(scriptPath)
+	if err != nil {
+		t.Fatalf("read session-start.sh: %v", err)
+	}
+	if !strings.Contains(string(data), "bossman prime --hook-json") {
+		t.Errorf("session-start.sh = %q, want bossman prime --hook-json", string(data))
+	}
+	info, err := os.Stat(scriptPath)
+	if err != nil {
+		t.Fatalf("stat session-start.sh: %v", err)
+	}
+	if info.Mode().Perm()&0o111 == 0 {
+		t.Errorf("session-start.sh mode = %v, want executable", info.Mode().Perm())
 	}
 }

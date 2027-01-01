@@ -7,7 +7,7 @@ description: Use bossman CLI (not markdown TODOs or sqlite3) to claim tasks, tra
 Local issue ledger + memory DB. Use ONLY the `bossman` CLI — never `sqlite3` or raw DB access, and never markdown task/TODO/handoff files for live state. Always pass `--agent <id>` (or set `BOSSMAN_AGENT`).
 
 Loop:
-- Orient: `bossman prime` (or `bossman ready` / `bossman next`)
+- Orient: `bossman prime --compact` (or `bossman ready` / `bossman next`); `.bossman/session-start.sh` runs `bossman prime --hook-json`
 - Claim (required BEFORE editing code): `bossman start <id> --agent <id>`
 - Progress: `bossman note <id> "..."`
 - Finish (tests must pass first): `bossman done <id> --result "..." --learn "one durable takeaway"` (prefer `--learn` over a separate `remember` on task completion) or `bossman fail <id> --reason "..."`

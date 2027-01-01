@@ -13,7 +13,7 @@ glossary/ADRs. Map them to bossman as follows:
 | Create a ticket / spec | `bossman add "<title>" --kind ticket` or `--kind spec --body ...` |
 | List ready issues | `bossman ready --json` |
 | Show an issue | `bossman show <id>` |
-| Close an issue | `bossman done <id> --result "..." [--learn "..."]` |
+| Close an issue | `bossman done <id> --result "..." [--learn "..."]` (also returns `next_ready`) |
 | Capture a glossary term | `bossman remember "..." --kind glossary --source GLOSSARY.md` |
 | Capture an ADR / decision | `bossman remember "..." --kind adr --source docs/adr/...` or `--kind decision` |
 
@@ -47,8 +47,12 @@ leases rather than reading handoff markdown from a temp directory.
 
 ```sh
 #!/bin/sh
-exec bossman prime --json
+exec bossman prime --hook-json
 ```
+
+`--hook-json` wraps the compact plain-text brief in Claude Code's SessionStart JSON
+(`hookSpecificOutput.additionalContext`). For hooks that consume plain text instead,
+use `bossman prime --compact`.
 
 Register it in Claude Code's `.claude/settings.json` (the empty matcher is optional):
 
@@ -61,7 +65,7 @@ Register it in Claude Code's `.claude/settings.json` (the empty matcher is optio
         "hooks": [
           {
             "type": "command",
-            "command": "bossman prime --json"
+            "command": "bossman prime --hook-json"
           }
         ]
       }
@@ -76,8 +80,10 @@ Add one pointer line to `AGENTS.md`:
 Track work and project knowledge with `bossman`; run `bossman prime` at session start.
 ```
 
-`bossman prime` replaces ad hoc handoff files: it returns the active task, inbox,
-recent learnings, and a next-step hint in one token-bounded call.
+`bossman prime` replaces ad hoc handoff files: it returns counts, active tasks, ready
+tasks, recent memories, and a next-step hint in one token-bounded call. `bossman prime
+--compact` is the deterministic short brief; `bossman prime --hook-json` is its Claude
+Code SessionStart wrapper, while `bossman prime --compact` suits plain-text output hooks.
 
 ## Subagent lifecycle note (from coordination benchmarks)
 

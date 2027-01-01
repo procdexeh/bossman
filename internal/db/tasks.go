@@ -210,25 +210,33 @@ type ListOpts struct {
 	Limit  int
 }
 
-func ListTasks(ctx context.Context, conn *sqlx.DB, opts ListOpts) ([]Task, error) {
-	query := `SELECT * FROM tasks WHERE 1=1`
+func taskListFilter(opts ListOpts) (string, []any, error) {
+	filter := ``
 	var args []any
 	if opts.Status != "" {
 		if !validStatuses[opts.Status] {
-			return nil, fmt.Errorf("invalid status %q", opts.Status)
+			return "", nil, fmt.Errorf("invalid status %q", opts.Status)
 		}
-		query += ` AND status = ?`
+		filter += ` AND status = ?`
 		args = append(args, opts.Status)
 	}
 	if opts.Label != "" {
-		query += ` AND labels LIKE ? ESCAPE '\'`
+		filter += ` AND labels LIKE ? ESCAPE '\'`
 		args = append(args, `%"`+escapeLike(opts.Label)+`"%`)
 	}
 	if opts.Owner != "" {
-		query += ` AND owner = ?`
+		filter += ` AND owner = ?`
 		args = append(args, opts.Owner)
 	}
-	query += ` ORDER BY priority ASC, created_at ASC`
+	return filter, args, nil
+}
+
+func ListTasks(ctx context.Context, conn *sqlx.DB, opts ListOpts) ([]Task, error) {
+	filter, args, err := taskListFilter(opts)
+	if err != nil {
+		return nil, err
+	}
+	query := `SELECT * FROM tasks WHERE 1=1` + filter + ` ORDER BY priority ASC, created_at ASC`
 	if opts.Limit > 0 {
 		query += ` LIMIT ?`
 		args = append(args, opts.Limit)
@@ -239,6 +247,19 @@ func ListTasks(ctx context.Context, conn *sqlx.DB, opts ListOpts) ([]Task, error
 	}
 	markStale(tasks, time.Now().UTC())
 	return tasks, nil
+}
+
+// CountTasks returns the number of tasks matching opts, ignoring opts.Limit.
+func CountTasks(ctx context.Context, conn *sqlx.DB, opts ListOpts) (int, error) {
+	filter, args, err := taskListFilter(opts)
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	if err := conn.GetContext(ctx, &n, `SELECT COUNT(*) FROM tasks WHERE 1=1`+filter, args...); err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 func OpenBlockers(ctx context.Context, conn *sqlx.DB, taskID string) ([]Task, error) {
@@ -283,6 +304,21 @@ ORDER BY t.priority ASC, t.created_at ASC`
 	}
 	markStale(tasks, time.Now().UTC())
 	return tasks, nil
+}
+
+// CountReady returns the number of open tasks with no unfinished blocks
+// predecessor.
+func CountReady(ctx context.Context, conn *sqlx.DB) (int, error) {
+	var n int
+	err := conn.GetContext(ctx, &n, `
+SELECT COUNT(*) FROM tasks t
+WHERE t.status = 'open'
+  AND NOT EXISTS (
+    SELECT 1 FROM edges e JOIN tasks b ON b.id = e.from_id
+    WHERE e.to_id = t.id AND e.kind = 'blocks'
+      AND b.status NOT IN ('done', 'cancelled')
+  )`)
+	return n, err
 }
 
 // Next returns the most recently updated in_progress task owned by agent, or
@@ -932,14 +968,37 @@ type PrimeResult struct {
 	Hint           string         `json:"hint"`
 }
 
-// Prime builds the single-call session-start payload: status counts, up to 10
-// active tasks, top 5 ready tasks, top 5 non-superseded memories bounded to
-// roughly maxTokens (about 4 characters per token), and a hint. Task bodies
+type PrimeOpts struct {
+	MaxTokens      int
+	Agent          string
+	MaxMemories    int
+	MaxMemoryChars int
+}
+
+// Prime builds the single-call session-start payload with default memory
+// limits (5 memories, 300 characters each).
+func Prime(ctx context.Context, conn *sqlx.DB, maxTokens int, agent string) (*PrimeResult, error) {
+	return PrimeWithOptions(ctx, conn, PrimeOpts{MaxTokens: maxTokens, Agent: agent})
+}
+
+// PrimeWithOptions builds the single-call session-start payload: status
+// counts, up to 10 active tasks, top 5 ready tasks, up to MaxMemories
+// non-superseded memories each capped to MaxMemoryChars characters and
+// roughly MaxTokens (about 4 characters per token), and a hint. Task bodies
 // are truncated to 160 bytes so task payloads cannot blow the session-start
 // budget.
-func Prime(ctx context.Context, conn *sqlx.DB, maxTokens int, agent string) (*PrimeResult, error) {
+func PrimeWithOptions(ctx context.Context, conn *sqlx.DB, opts PrimeOpts) (*PrimeResult, error) {
+	maxTokens := opts.MaxTokens
 	if maxTokens <= 0 {
 		maxTokens = 2000
+	}
+	maxMemories := opts.MaxMemories
+	if maxMemories <= 0 {
+		maxMemories = 5
+	}
+	maxMemoryChars := opts.MaxMemoryChars
+	if maxMemoryChars <= 0 {
+		maxMemoryChars = 300
 	}
 	now := time.Now().UTC()
 
@@ -981,7 +1040,7 @@ WHERE t.status = 'open'
 	memories := []Memory{}
 	if err := conn.SelectContext(ctx, &memories, `
 SELECT * FROM memories WHERE superseded_by IS NULL
-ORDER BY created_at DESC, id DESC LIMIT 5`); err != nil {
+ORDER BY created_at DESC, id DESC LIMIT ?`, maxMemories); err != nil {
 		return nil, err
 	}
 
@@ -991,7 +1050,7 @@ ORDER BY created_at DESC, id DESC LIMIT 5`); err != nil {
 		if budget <= 0 {
 			break
 		}
-		content := m.Content
+		content := truncateRunes(m.Content, maxMemoryChars)
 		if len(content) > budget {
 			cut := truncateUTF8(content, budget)
 			if len(cut) < len(content) {

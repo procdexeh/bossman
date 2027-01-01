@@ -16,6 +16,9 @@ web UI are deferred (see [docs/pivot-plan.md](docs/pivot-plan.md), Phase 5).
 - Never commit the SQLite DB. `bossman export` writes committable
   `.bossman/export/{issues,memories}.jsonl`; `bossman import` reads them back along
   with existing markdown files.
+- SessionStart hook: `bossman init` writes `.bossman/session-start.sh` running
+  `exec bossman prime --hook-json` (Claude Code hook JSON). Use `bossman prime --compact`
+  for plain-text hook output.
 
 See [docs/architecture.md](docs/architecture.md) for internals and
 [docs/integrations.md](docs/integrations.md) for skill, hook, and subagent patterns.
@@ -35,16 +38,16 @@ Every command supports `--json`; `remember`, `recall`, and `search` support `--g
 | Command | Purpose |
 |---|---|
 | `init` | Create `.bossman/`, gitignore entry, install skill and session-start script |
-| `prime [--max-tokens N] [--agent id]` | One-call session start: active task, inbox, recent learnings, hint |
+| `prime [--compact] [--hook-json] [--max-memories N] [--max-memory-chars C] [--max-tokens N] [--agent id]` | One-call session start: counts, active, ready, recent memories, hint; `--compact` deterministic brief; `--hook-json` Claude Code SessionStart JSON |
 | `add "title" [--body --parent --blocked-by --kind --label --priority]` | Create a task |
-| `list [--status --label --mine]` | List tasks |
+| `list [--status --label --mine] [--limit 50] [--all] [--full]` | List tasks; capped at 50, compact JSON omits `body` unless `--full` |
 | `show <id>` | Show one task and its context |
-| `ready` | Open, unblocked tasks, ordered |
+| `ready [--limit 50] [--all] [--full]` | Open, unblocked tasks, ordered; same compact/limit flags as `list` |
 | `next [--agent]` | Best next task (ready, then mine) |
 | `start <id> [--lease 30m] [--agent] [--force]` | Atomic claim; prints context; `--force` takes over an unexpired lease from a dead owner |
 | `release <id> [--agent]` | Return an `in_progress` task to the open pool |
-| `note <id> "text"` | Append a progress note |
-| `done <id> [--result ...] [--learn ...]` | Close a task; `--learn` writes a memory |
+| `note <id> "text"` | Append a progress note; terse one-line ack (`--json`: `task_id`, `event_id`, `lease_until`) |
+| `done <id> [--result ...] [--learn ...]` | Close a task; `--learn` writes a memory; returns up to 5 `next_ready` tasks |
 | `fail <id> [--reason ...]` | Mark a task failed |
 | `block <a> <b>` | `a` is blocked by `b` |
 | `unblock <a> <b>` | Remove a `blocks` edge |
