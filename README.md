@@ -44,7 +44,7 @@ Every command supports `--json`; `remember`, `recall`, and `search` support `--g
 | `show <id>` | Show one task and its context |
 | `ready [--limit 50] [--all] [--full]` | Open, unblocked tasks, ordered; same compact/limit flags as `list` |
 | `next [--agent]` | Best next task (ready, then mine) |
-| `start <id> [--lease 30m] [--agent] [--force]` | Atomic claim; prints context; `--force` takes over an unexpired lease from a dead owner |
+| `start <id> [--lease 30m] [--agent] [--force]` | Atomic claim; prints context (with title/body identifier expansion for memory recall); `--force` takes over an unexpired lease from a dead owner |
 | `release <id> [--agent]` | Return an `in_progress` task to the open pool |
 | `note <id> "text"` | Append a progress note; terse one-line ack (`--json`: `task_id`, `event_id`, `lease_until`) |
 | `done <id> [--result ...] [--learn ...]` | Close a task; `--learn` writes a memory; returns up to 5 `next_ready` tasks |
@@ -53,7 +53,7 @@ Every command supports `--json`; `remember`, `recall`, and `search` support `--g
 | `unblock <a> <b>` | Remove a `blocks` edge |
 | `link <a> <b>` | Relate two tasks |
 | `remember "text" [--kind --tag --source --global --supersedes]` | Store a memory (deduped by content hash) |
-| `recall ["query"] [--all] [--limit --kind --tag --global]` | FTS5 snippet search over memories; `--all` or empty query lists non-superseded memories with full content |
+| `recall ["query"] [--all] [--limit --kind --tag --global]` | FTS5 snippet search over memories weighted toward tags/source; `--all` or empty query lists non-superseded memories with full content |
 | `search "query" [--limit --global]` | FTS5 search over tasks and memories |
 | `status [--agents]` | Counts, in-progress work, stale leases, and recent completions; `--agents` groups owners across active and recently completed tasks |
 | `export` | Write `.bossman/export/{issues,memories}.jsonl` |

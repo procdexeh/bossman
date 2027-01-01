@@ -362,7 +362,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			}
 			if n, _ := result.RowsAffected(); n > 0 {
 				if _, err := tx.ExecContext(ctx,
-					`INSERT INTO memories_fts (content, id) VALUES (?, ?)`, rec.Content, rec.ID); err != nil {
+					`INSERT INTO memories_fts (content, tags, source, id) VALUES (?, ?, ?, ?)`,
+					rec.Content, tagsFTSText(encodeStringList(rec.Tags)), rec.Source, rec.ID); err != nil {
 					return 0, 0, 0, 0, 0, fmt.Errorf("%s:%d: index memory %s: %w", path, lineNo, rec.ID, err)
 				}
 				memories++

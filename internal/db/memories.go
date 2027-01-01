@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -158,7 +159,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		}
 		return Remembered{}, fmt.Errorf("insert memory: %w", err)
 	}
-	if _, err := q.ExecContext(ctx, `INSERT INTO memories_fts (content, id) VALUES (?, ?)`, content, id); err != nil {
+	if _, err := q.ExecContext(ctx, `INSERT INTO memories_fts (content, tags, source, id) VALUES (?, ?, ?, ?)`,
+		content, tagsFTSText(encodeStringList(tags)), in.Source, id); err != nil {
 		return Remembered{}, fmt.Errorf("index memory: %w", err)
 	}
 	if supersedes != "" {
@@ -253,6 +255,179 @@ type RecallResult struct {
 	Rank    float64    `db:"rank" json:"rank"`
 }
 
+// tagsFTSText normalizes the JSON tags array stored on a memory into plain
+// space-separated text for the FTS tags column. Invalid JSON falls back to the
+// raw input so indexing never fails on legacy rows.
+func tagsFTSText(tagsJSON string) string {
+	var tags []string
+	if err := json.Unmarshal([]byte(tagsJSON), &tags); err != nil {
+		return tagsJSON
+	}
+	parts := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			parts = append(parts, tag)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+var contextRecallStopwords = map[string]bool{
+	"that": true, "this": true, "with": true, "from": true, "must": true,
+	"only": true, "into": true, "test": true, "file": true, "run": true,
+	"when": true, "then": true, "than": true, "have": true, "will": true,
+	"should": true, "would": true, "could": true, "about": true, "over": true,
+	"after": true, "before": true, "under": true, "where": true, "which": true,
+	"while": true, "their": true, "there": true, "these": true, "those": true,
+	"been": true, "were": true, "what": true, "just": true, "some": true,
+	"more": true, "most": true, "such": true, "make": true, "made": true,
+	"does": true, "done": true, "each": true, "also": true, "them": true,
+	"they": true, "used": true, "using": true, "onto": true, "upon": true,
+}
+
+func hasAlnum(s string) bool {
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return true
+		}
+	}
+	return false
+}
+
+func splitContextTokens(text string) []string {
+	var tokens []string
+	var b strings.Builder
+	flush := func() {
+		if b.Len() == 0 {
+			return
+		}
+		tok := strings.Trim(b.String(), ".-/")
+		b.Reset()
+		if tok != "" && hasAlnum(tok) {
+			tokens = append(tokens, tok)
+		}
+	}
+	for _, r := range text {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '/' || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			flush()
+		}
+	}
+	flush()
+	return tokens
+}
+
+func isCamelToken(tok string) bool {
+	if strings.ContainsAny(tok, "/._-") {
+		return false
+	}
+	hasLower := false
+	hasInnerUpper := false
+	for i, r := range []rune(tok) {
+		if unicode.IsLower(r) {
+			hasLower = true
+		}
+		if i > 0 && unicode.IsUpper(r) {
+			hasInnerUpper = true
+		}
+	}
+	return hasLower && hasInnerUpper
+}
+
+func splitCamelWords(tok string) []string {
+	runes := []rune(tok)
+	var words []string
+	start := 0
+	for i := 1; i < len(runes); i++ {
+		prev, cur := runes[i-1], runes[i]
+		nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+		if unicode.IsUpper(cur) && (unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower)) {
+			if i > start {
+				words = append(words, string(runes[start:i]))
+			}
+			start = i
+		}
+	}
+	if start < len(runes) {
+		words = append(words, string(runes[start:]))
+	}
+	return words
+}
+
+// contextRecallQuery extracts high-signal search terms from a task title and
+// body: file paths and .go filenames (plus basename/stem), snake_case and
+// kebab-case identifiers (plus subwords), CamelCase identifiers (plus split
+// words), then generic words of length >= 4 minus common stopwords. Terms are
+// deduped case-insensitively and capped at 12, preserving priority order.
+func contextRecallQuery(text string) string {
+	var paths, snake, camel, generic []string
+	addTerm := func(dst *[]string, term string) {
+		if term != "" && hasAlnum(term) {
+			*dst = append(*dst, term)
+		}
+	}
+	shortEnoughSubword := func(s string) bool {
+		return len([]rune(s)) >= 3 && !contextRecallStopwords[strings.ToLower(s)]
+	}
+
+	for _, tok := range splitContextTokens(text) {
+		lower := strings.ToLower(tok)
+		switch {
+		case strings.Contains(tok, "/") || strings.HasSuffix(lower, ".go"):
+			addTerm(&paths, tok)
+			if strings.HasSuffix(lower, ".go") {
+				base := tok
+				if i := strings.LastIndex(base, "/"); i >= 0 {
+					base = base[i+1:]
+				}
+				addTerm(&paths, base)
+				if len(base) > 3 {
+					addTerm(&paths, base[:len(base)-3])
+				}
+			}
+		case strings.ContainsAny(tok, "_-"):
+			addTerm(&snake, tok)
+			for _, part := range strings.FieldsFunc(tok, func(r rune) bool { return r == '_' || r == '-' }) {
+				if shortEnoughSubword(part) {
+					addTerm(&snake, part)
+				}
+			}
+		case isCamelToken(tok):
+			if len(tok) <= 24 {
+				addTerm(&camel, tok)
+			}
+			for _, part := range splitCamelWords(tok) {
+				if shortEnoughSubword(part) {
+					addTerm(&camel, part)
+				}
+			}
+		default:
+			if len([]rune(tok)) >= 4 && !contextRecallStopwords[lower] {
+				addTerm(&generic, tok)
+			}
+		}
+	}
+
+	const maxTerms = 12
+	terms := make([]string, 0, maxTerms)
+	seen := map[string]bool{}
+	for _, bucket := range [][]string{paths, snake, camel, generic} {
+		for _, term := range bucket {
+			if len(terms) >= maxTerms {
+				return strings.Join(terms, " ")
+			}
+			key := strings.ToLower(term)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			terms = append(terms, term)
+		}
+	}
+	return strings.Join(terms, " ")
+}
+
 // SanitizeFTSQuery turns arbitrary user input into a safe FTS5 MATCH
 // expression: each whitespace token is stripped of quotes, skipped if it has
 // no letters/digits, double-quoted literally, and joined with OR.
@@ -308,7 +483,7 @@ func Recall(ctx context.Context, conn *sqlx.DB, opts RecallOpts) ([]RecallResult
 SELECT memories_fts.id AS id, m.kind AS kind, m.source AS source, m.tags AS tags,
        m.content AS content,
        snippet(memories_fts, 0, '[', ']', '…', 12) AS snippet,
-       bm25(memories_fts) AS rank
+       bm25(memories_fts, 1.0, 5.0, 2.0, 0.0) AS rank
 FROM memories_fts
 JOIN memories m ON m.id = memories_fts.id
 WHERE memories_fts MATCH ? AND m.superseded_by IS NULL`

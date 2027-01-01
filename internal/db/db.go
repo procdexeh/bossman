@@ -22,7 +22,7 @@ import (
 const TimeLayout = "2006-01-02T15:04:05.000Z07:00"
 
 // schemaVersion is tracked via SQLite PRAGMA user_version so warm opens skip DDL.
-const schemaVersion = 2
+const schemaVersion = 3
 
 const Schema = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS memories (
     created_at    TEXT NOT NULL,
     last_used_at  TEXT
 );
-CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(content, id UNINDEXED);
+CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(content, tags, source, id UNINDEXED);
 CREATE TABLE IF NOT EXISTS events (
     id         TEXT PRIMARY KEY,
     task_id    TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -117,11 +117,38 @@ func Open(path string) (*sqlx.DB, error) {
 			return nil, fmt.Errorf("begin schema init: %w", err)
 		}
 		defer tx.Rollback()
+		if version < 3 {
+			// memories_fts is a derived index: drop and recreate it when upgrading
+			// to the weighted content/tags/source layout.
+			if _, err := tx.ExecContext(ctx, `DROP TABLE IF EXISTS memories_fts`); err != nil {
+				conn.Close()
+				return nil, fmt.Errorf("drop memories_fts: %w", err)
+			}
+		}
 		if _, err := tx.ExecContext(ctx, Schema); err != nil {
 			conn.Close()
 			return nil, fmt.Errorf("init schema: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
+		var rows []struct {
+			ID      string `db:"id"`
+			Content string `db:"content"`
+			Tags    string `db:"tags"`
+			Source  string `db:"source"`
+		}
+		if err := tx.SelectContext(ctx, &rows,
+			`SELECT id, content, tags, source FROM memories`); err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("read memories for fts rebuild: %w", err)
+		}
+		for _, r := range rows {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO memories_fts (content, tags, source, id) VALUES (?, ?, ?, ?)`,
+				r.Content, tagsFTSText(r.Tags), r.Source, r.ID); err != nil {
+				conn.Close()
+				return nil, fmt.Errorf("rebuild memories_fts for %s: %w", r.ID, err)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
 			conn.Close()
 			return nil, fmt.Errorf("set schema version: %w", err)
 		}

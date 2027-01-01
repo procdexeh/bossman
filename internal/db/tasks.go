@@ -491,8 +491,8 @@ VALUES (?, ?, ?, 'started', ?, ?)`, newEventID(), task.ID, agent, startedPayload
 	markStale(blockersFresh, now)
 
 	memories := []RecallResult{}
-	if strings.TrimSpace(fresh.Title) != "" {
-		if found, err := Recall(ctx, conn, RecallOpts{Query: fresh.Title, Limit: 5}); err == nil {
+	if q := contextRecallQuery(fresh.Title + " " + fresh.Body); q != "" {
+		if found, err := Recall(ctx, conn, RecallOpts{Query: q, Limit: 5}); err == nil {
 			memories = found
 		}
 	}

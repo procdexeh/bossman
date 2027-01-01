@@ -993,6 +993,7 @@ func TestExportImportRoundtrip(t *testing.T) {
 	}
 	m2, err := Remember(ctx, src, RememberInput{
 		Content: "superseding auth decision", Kind: "decision", Supersedes: m1.ID,
+		Source: "docs/decision-note.md", Tags: []string{"importedtag"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1117,6 +1118,25 @@ func TestExportImportRoundtrip(t *testing.T) {
 	}
 	if supersededBy == nil || *supersededBy != m2.ID {
 		t.Errorf("imported superseded_by = %v, want %s", supersededBy, m2.ID)
+	}
+
+	// Imported FTS rows carry normalized tags and source, not just content.
+	var ftsTags, ftsSource string
+	if err := dst.Get(&ftsTags, `SELECT tags FROM memories_fts WHERE id = ?`, m2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := dst.Get(&ftsSource, `SELECT source FROM memories_fts WHERE id = ?`, m2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ftsTags != "importedtag" || ftsSource != "docs/decision-note.md" {
+		t.Errorf("imported FTS tags/source = %q/%q, want importedtag/docs/decision-note.md", ftsTags, ftsSource)
+	}
+	res, err = Recall(ctx, dst, RecallOpts{Query: "importedtag"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].ID != m2.ID {
+		t.Fatalf("imported recall by tag = %+v, want %s", res, m2.ID)
 	}
 
 	// Re-import is idempotent and does not duplicate FTS rows.
@@ -1576,6 +1596,219 @@ func TestRecallListMode(t *testing.T) {
 	}
 }
 
+func TestFTSWeightedTagAndSourceRanking(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+
+	// Tag match must outrank an incidental content mention.
+	bodyMention, err := Remember(ctx, conn, RememberInput{
+		Content: "This long operational note covers deployment checklists, database backups, release calendars, and monitoring alerts; it briefly mentions token rotation once amid unrelated prose.",
+		Kind:    "fact",
+		Source:  "docs/other.md",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tagMatch, err := Remember(ctx, conn, RememberInput{
+		Content: "runbook notes",
+		Kind:    "fact",
+		Tags:    []string{"token", "rotation"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Recall(ctx, conn, RecallOpts{Query: "token rotation", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) < 2 {
+		t.Fatalf("recall token rotation = %+v, want both memories", res)
+	}
+	if res[0].ID != tagMatch.ID || res[1].ID != bodyMention.ID {
+		t.Errorf("token rotation ranking = [%s, %s], want tag match %s before body mention %s", res[0].ID, res[1].ID, tagMatch.ID, bodyMention.ID)
+	}
+
+	// Source match must outrank an incidental body mention.
+	sourceMatch, err := Remember(ctx, conn, RememberInput{
+		Content: "unrelated implementation note about caching layer behavior",
+		Kind:    "fact",
+		Source:  "internal/auth/token.go",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodyToken, err := Remember(ctx, conn, RememberInput{
+		Content: "A lengthy narrative document describes many things at length and mentions token just once in a paragraph full of filler words and details.",
+		Kind:    "fact",
+		Source:  "docs/notes.md",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err = Recall(ctx, conn, RecallOpts{Query: "token", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceIdx, bodyIdx := -1, -1
+	for i, r := range res {
+		switch r.ID {
+		case sourceMatch.ID:
+			sourceIdx = i
+		case bodyToken.ID:
+			bodyIdx = i
+		}
+	}
+	if sourceIdx < 0 || bodyIdx < 0 {
+		t.Fatalf("recall token missing expected memories: %+v", res)
+	}
+	if sourceIdx > bodyIdx {
+		t.Errorf("token ranking placed source match at %d after body mention at %d", sourceIdx, bodyIdx)
+	}
+}
+
+func TestFTSMigrationV2ToV3(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy-v2.db")
+	oldSchema := strings.Replace(Schema,
+		"CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(content, tags, source, id UNINDEXED);",
+		"CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts USING fts5(content, id UNINDEXED);", 1)
+	if oldSchema == Schema {
+		t.Fatal("failed to derive legacy v2 schema from Schema")
+	}
+
+	raw, err := sqlx.Open("sqlite", sqliteDSN(path))
+	if err != nil {
+		t.Fatalf("open legacy: %v", err)
+	}
+	raw.SetMaxOpenConns(1)
+	if _, err := raw.Exec(oldSchema); err != nil {
+		t.Fatalf("exec legacy schema: %v", err)
+	}
+	const m1ID = "mem_legacy1"
+	const m2ID = "mem_legacy2"
+	m1Content := "SQLite WAL mode keeps readers non-blocking"
+	m2Content := "unrelated body text about widgets"
+	if _, err := raw.Exec(`
+INSERT INTO memories (id, scope, kind, content, source, content_hash, tags, created_at)
+VALUES (?, 'project', 'fact', ?, 'docs/auth.md', 'hash1', '["auth","tokens"]', ?),
+       (?, 'project', 'fact', ?, 'docs/other.md', 'hash2', '[]', ?)`,
+		m1ID, m1Content, Now(), m2ID, m2Content, Now()); err != nil {
+		t.Fatalf("insert legacy memories: %v", err)
+	}
+	if _, err := raw.Exec(`INSERT INTO memories_fts (content, id) VALUES (?, ?), (?, ?)`,
+		m1Content, m1ID, m2Content, m2ID); err != nil {
+		t.Fatalf("insert legacy fts: %v", err)
+	}
+	if _, err := raw.Exec(`PRAGMA user_version = 2`); err != nil {
+		t.Fatalf("set legacy user_version: %v", err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatalf("close legacy: %v", err)
+	}
+
+	conn, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open migrated db: %v", err)
+	}
+	defer conn.Close()
+	ctx := context.Background()
+
+	var version int
+	if err := conn.Get(&version, `PRAGMA user_version`); err != nil || version != 3 {
+		t.Fatalf("user_version = %d err=%v, want 3", version, err)
+	}
+	var memCount, ftsCount int
+	if err := conn.Get(&memCount, `SELECT COUNT(*) FROM memories`); err != nil || memCount != 2 {
+		t.Fatalf("memories count = %d err=%v, want 2", memCount, err)
+	}
+	if err := conn.Get(&ftsCount, `SELECT COUNT(*) FROM memories_fts`); err != nil || ftsCount != 2 {
+		t.Fatalf("memories_fts count = %d err=%v, want 2", ftsCount, err)
+	}
+	var ftsTags, ftsSource string
+	if err := conn.Get(&ftsTags, `SELECT tags FROM memories_fts WHERE id = ?`, m1ID); err != nil {
+		t.Fatalf("read migrated fts tags: %v", err)
+	}
+	if err := conn.Get(&ftsSource, `SELECT source FROM memories_fts WHERE id = ?`, m1ID); err != nil {
+		t.Fatalf("read migrated fts source: %v", err)
+	}
+	if ftsTags != "auth tokens" || ftsSource != "docs/auth.md" {
+		t.Errorf("migrated fts tags/source = %q/%q, want auth tokens/docs/auth.md", ftsTags, ftsSource)
+	}
+
+	res, err := Recall(ctx, conn, RecallOpts{Query: "tokens", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].ID != m1ID {
+		t.Fatalf("recall by migrated tag = %+v, want %s", res, m1ID)
+	}
+	res, err = Recall(ctx, conn, RecallOpts{Query: "blocking", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].ID != m1ID {
+		t.Fatalf("recall content after migration = %+v, want %s", res, m1ID)
+	}
+	if !strings.Contains(res[0].Snippet, "[blocking]") {
+		t.Errorf("migrated snippet = %q, want highlighted [blocking]", res[0].Snippet)
+	}
+}
+
+func TestStartContextRecallIdentifierExpansion(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+	m1, err := Remember(ctx, conn, RememberInput{
+		Content: "chunking limit rule",
+		Kind:    "fact",
+		Source:  "internal/database/migrate.go",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m2, err := Remember(ctx, conn, RememberInput{
+		Content: "The BatchSize setting bounds each write batch",
+		Kind:    "fact",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := mustAdd(t, conn, AddTaskInput{
+		Title: "Fix BatchSize handling in internal/database/migrate.go",
+		Body:  "BatchSize must not exceed the configured limit quota",
+	})
+	sc, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false)
+	if err != nil {
+		t.Fatalf("StartTask: %v", err)
+	}
+	found := map[string]bool{}
+	for _, m := range sc.Memories {
+		found[m.ID] = true
+	}
+	if !found[m1.ID] {
+		t.Errorf("StartContext.Memories = %+v, want m1 %s found via source path expansion", sc.Memories, m1.ID)
+	}
+	if !found[m2.ID] {
+		t.Errorf("StartContext.Memories = %+v, want m2 %s found via CamelCase identifier", sc.Memories, m2.ID)
+	}
+}
+
+func TestStartContextRecallGarbageTitleNoError(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+	task := mustAdd(t, conn, AddTaskInput{
+		Title: `(()) " OR NEAR /`,
+		Body:  `*** --- ??? "()"`,
+	})
+	sc, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false)
+	if err != nil {
+		t.Fatalf("StartTask on garbage symbols returned error: %v", err)
+	}
+	if sc == nil || sc.Task == nil || sc.Task.ID != task.ID {
+		t.Fatalf("StartTask context = %+v, want task %s", sc, task.ID)
+	}
+}
+
 func TestDoneTaskPreservesOwner(t *testing.T) {
 	conn, _ := openTestDB(t)
 	ctx := context.Background()
@@ -1633,8 +1866,8 @@ func TestOpenSetsUserVersionAndSkipsWarmDDL(t *testing.T) {
 		t.Fatalf("open 1: %v", err)
 	}
 	var v int
-	if err := conn.Get(&v, "PRAGMA user_version"); err != nil || v != 2 {
-		t.Fatalf("user_version = %d err=%v, want 2", v, err)
+	if err := conn.Get(&v, "PRAGMA user_version"); err != nil || v != 3 {
+		t.Fatalf("user_version = %d err=%v, want 3", v, err)
 	}
 	conn.Close()
 
@@ -1644,7 +1877,7 @@ func TestOpenSetsUserVersionAndSkipsWarmDDL(t *testing.T) {
 		t.Fatalf("open 2: %v", err)
 	}
 	defer legacy.Close()
-	if err := legacy.Get(&v, "PRAGMA user_version"); err != nil || v != 2 {
+	if err := legacy.Get(&v, "PRAGMA user_version"); err != nil || v != 3 {
 		t.Fatalf("reopen user_version = %d err=%v", v, err)
 	}
 }

@@ -34,7 +34,7 @@ product rationale and phases.
   Claude Code SessionStart JSON: `hookSpecificOutput.additionalContext` with
   `hookEventName: "SessionStart"`.
 
-## Storage and schema v2
+## Storage and schema v3
 
 `internal/db` owns a single SQLite database per project with WAL, `busy_timeout`,
 `foreign_keys=ON`, and a single writer (`SetMaxOpenConns(1)`).
@@ -49,8 +49,10 @@ product rationale and phases.
   glossary|adr|handoff`), `content`, `source`, `content_hash` (sha256, dedupes on
   insert), `tags`, `superseded_by`, timestamps. A memory with `superseded_by` set is
   hidden from recall and search.
-- `memories_fts`: standalone FTS5 table over memories with `content` and
-  `id UNINDEXED`.
+- `memories_fts`: standalone FTS5 table over memories with `content`, `tags`
+  (space-separated normalized tags), `source`, and `id UNINDEXED`. Schema v3
+  migrates v2 databases by dropping and rebuilding this derived index from the
+  `memories` rows.
 - `events`: append-only log `(id, task_id, agent, kind, payload, created_at)` for
   `started`, `progress`, `note`, `heartbeat`, `done`, `failed`. Status changes are
   recorded as events; leases and heartbeats live here and on `tasks.lease_until`.
@@ -87,8 +89,12 @@ per-owner active/done summaries.
 
 ## Retrieval
 
-- Memory retrieval (`recall`) is FTS5 BM25 over `memories_fts`, returning
-  snippets via `snippet()` with ids and sources rather than full documents.
+- Memory retrieval (`recall`) is FTS5 BM25 over `memories_fts` with column
+  weights content 1.0, tags 5.0, source 2.0 (id unindexed), returning snippets
+  via `snippet()` with ids and sources rather than full documents.
+- `start` builds its context memory query from task title and body: file paths
+  and `.go` basenames/stems, snake/kebab and CamelCase identifiers, then generic
+  words (length >= 4, minus stopwords), capped at 12 unique terms.
 - Task search in `search` uses tokenized SQL `LIKE` over task `title`/`body`
   (every whitespace token must match; AND across tokens), combined with `recall`
   over memories. A dedicated task FTS index is deferred.
