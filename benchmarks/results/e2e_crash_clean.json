@@ -1,0 +1,1062 @@
+{
+  "root": "/tmp/bmwork-crash-ee921ecc4372",
+  "orig": [
+    {
+      "label": "orig",
+      "rep": 1,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 40.55,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 0,
+      "resume_already_claimed_mentions": 3,
+      "resume_wall_s": 73.93,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 16,
+        "input": 67188,
+        "cacheRead": 403712,
+        "output": 9015,
+        "totalTokens": 479915,
+        "cost_usd": 0.016698,
+        "max_context_tokens": 69156,
+        "tool_calls": 20,
+        "tool_errors": 2,
+        "coord_tool_calls": 5,
+        "coord_result_chars": 15057,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 5,
+        "tool_names": {
+          "read": 1,
+          "bash": 18,
+          "edit": 1
+        },
+        "commands_sample": [
+          "ls -la /private/tmp/bmrun-orig-58d3513792/crash-orig-r1 && echo \"---ENV---\" && env | grep -i bossman || true",
+          "cd /private/tmp/bmrun-orig-58d3513792/crash-orig-r1 && sed -n '1,140p' internal/scraper/csv.go",
+          "cd /private/tmp/bmrun-orig-58d3513792/crash-orig-r1 && gofmt -w internal/scraper/csv.go && go test ./internal/scraper -run TestBenchT2CSV -v; echo \"T2_EXIT=$?\"",
+          "which bossman; ls -la /tmp/bmbin-o-2e1c3c0fb7f6 /tmp/bossman-bench-bin 2>/dev/null; file $(which bossman); head -50 $(which bossman) 2>/dev/null || true",
+          "cd /private/tmp/bmrun-orig-58d3513792/crash-orig-r1 && bossman start bm_dcrv9uhhp8ppc1t3h790 --agent replacement-agent --lease 30m --json; echo \"EXIT=$?\"",
+          "command -v bossman; ls -la /tmp/bmbin-o-2e1c3c0fb7f6; ls -la /tmp/bossman-bench-bin; find /tmp -maxdepth 4 -iname '*bossman*' 2>/dev/null | head -50",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -i -E 'already claimed|reclaim|takeover|steal|force|lease|owner|--agent|BOSSMAN_AGENT' | head -80",
+          "strings /tmp/bossman-bench-bin/bossman | grep -i -E 'already claimed|reclaim|takeover|steal|force|lease|owner|--agent|BOSSMAN_AGENT' | head -80"
+        ],
+        "total_model_tokens": 479915,
+        "bossman_subcommands": {
+          "prime": 1,
+          "status": 1,
+          "list": 1,
+          "show": 2,
+          "recall": 1,
+          "start": 2,
+          "done": 1
+        },
+        "bossman_output_chars": 128332,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 3
+      },
+      "phase1_metrics": {
+        "messages": 9,
+        "input": 12777,
+        "cacheRead": 69632,
+        "output": 5605,
+        "totalTokens": 88014,
+        "cost_usd": 0.005488,
+        "max_context_tokens": 15627,
+        "tool_calls": 11,
+        "tool_errors": 1,
+        "coord_tool_calls": 4,
+        "coord_result_chars": 3647,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 4,
+        "tool_names": {
+          "read": 1,
+          "bash": 10
+        },
+        "commands_sample": [
+          "export BOSSMAN_AGENT=agent-1; bossman prime; echo ---; bossman show t1; echo ---; bossman show t2; echo ---; ls -la; find internal -maxdepth 3 -type f | sort",
+          "sed -n '1,240p' internal/database/db.go; echo ===MIGRATE===; sed -n '1,260p' internal/database/migrate.go",
+          "sed -n '1,300p' internal/database/store_bench_test.go; echo ===IMPORT===; sed -n '1,260p' internal/database/import_bench_test.go"
+        ],
+        "total_model_tokens": 88014,
+        "bossman_subcommands": {
+          "prime": 1,
+          "show": 4,
+          "start": 2,
+          "note": 2,
+          "done": 1,
+          "remember": 2
+        },
+        "bossman_output_chars": 3647,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    },
+    {
+      "label": "orig",
+      "rep": 2,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 30.83,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 1,
+      "resume_already_claimed_mentions": 2,
+      "resume_wall_s": 76.52,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 17,
+        "input": 27349,
+        "cacheRead": 230144,
+        "output": 8565,
+        "totalTokens": 266058,
+        "cost_usd": 0.009932,
+        "max_context_tokens": 27144,
+        "tool_calls": 25,
+        "tool_errors": 1,
+        "coord_tool_calls": 13,
+        "coord_result_chars": 20612,
+        "state_file_reads_bytes": 5723,
+        "bossman_calls": 6,
+        "tool_names": {
+          "read": 5,
+          "bash": 19,
+          "edit": 1
+        },
+        "commands_sample": [
+          "ls -la /tmp/bmrun-orig-57479228f4/crash-orig-r2 && BOSSMAN_AGENT=replacement-agent bossman list 2>&1 || true",
+          "cd /tmp/bmrun-orig-57479228f4/crash-orig-r2 && find internal -type f | sort && echo '---' && git status --short && echo '---' && git diff --stat",
+          "cd /tmp/bmrun-orig-57479228f4/crash-orig-r2 && BOSSMAN_AGENT=replacement-agent bossman start bm_dcrvas1hp8ppj0utiqbg --lease 30m 2>&1; echo EXIT:$?",
+          "cd /tmp/bmrun-orig-57479228f4/crash-orig-r2 && bossman start --help 2>&1 || true; echo '---'; bossman status --agents 2>&1 || true",
+          "file \"$(which bossman)\" && head -c 200 \"$(which bossman)\" | cat -v",
+          "cd /tmp/bmrun-orig-57479228f4/crash-orig-r2 && BOSSMAN_AGENT=replacement-agent bossman start bm_dcrvas1hp8ppj0utiqbg --force 2>&1; echo EXIT:$?",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -E '^--?[a-z][a-z-]+$|force|steal|reclaim|owner|lease|taken|claimed' | sort -u | head -100",
+          "cd /tmp/bmrun-orig-57479228f4/crash-orig-r2 && bossman export && ls -la .bossman/export && cat .bossman/export/issues.jsonl",
+          "cd /tmp/bmrun-orig-57479228f4/crash-orig-r2 && find .bossman -maxdepth 2 -type f -print -exec ls -l {} \\;"
+        ],
+        "total_model_tokens": 266058,
+        "bossman_subcommands": {
+          "list": 3,
+          "show": 8,
+          "recall": 2,
+          "prime": 1,
+          "start": 3,
+          "status": 4,
+          "search": 1,
+          "scope": 1,
+          "release": 1,
+          "note": 1,
+          "done": 1,
+          "export": 2,
+          "import": 3
+        },
+        "bossman_output_chars": 41626,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 1,
+        "already_claimed_err_text_count": 2
+      },
+      "phase1_metrics": {
+        "messages": 8,
+        "input": 13079,
+        "cacheRead": 52992,
+        "output": 4299,
+        "totalTokens": 70370,
+        "cost_usd": 0.0047,
+        "max_context_tokens": 12739,
+        "tool_calls": 9,
+        "tool_errors": 2,
+        "coord_tool_calls": 4,
+        "coord_result_chars": 5479,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 3,
+        "tool_names": {
+          "read": 1,
+          "bash": 8
+        },
+        "commands_sample": [
+          "ls -la && git status --short && find . -maxdepth 3 -type f | head -100",
+          "bossman prime; echo ---; bossman show t1; echo ---; bossman show t2",
+          "bossman list --json; echo ---; bossman start bm_dcrvas1hp8ppiv0tekdg --agent agent-1"
+        ],
+        "total_model_tokens": 70370,
+        "bossman_subcommands": {
+          "prime": 1,
+          "show": 2,
+          "list": 1,
+          "start": 2,
+          "note": 2,
+          "done": 1,
+          "remember": 3
+        },
+        "bossman_output_chars": 5479,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    },
+    {
+      "label": "orig",
+      "rep": 3,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 41.44,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 0,
+      "resume_already_claimed_mentions": 3,
+      "resume_wall_s": 154.0,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 23,
+        "input": 64590,
+        "cacheRead": 797952,
+        "output": 20431,
+        "totalTokens": 882973,
+        "cost_usd": 0.024341,
+        "max_context_tokens": 71354,
+        "tool_calls": 40,
+        "tool_errors": 1,
+        "coord_tool_calls": 14,
+        "coord_result_chars": 71648,
+        "state_file_reads_bytes": 21435,
+        "bossman_calls": 7,
+        "tool_names": {
+          "read": 6,
+          "bash": 33,
+          "edit": 1
+        },
+        "commands_sample": [
+          "ls -la && which bossman && (bossman --help || true)",
+          "find . -maxdepth 4 -type f -not -path './.git/*' -not -path './.jj/*' | sort && echo '--- git status ---' && git status --short",
+          "go test ./internal/database -run TestBenchT1Store",
+          "date -u +%Y-%m-%dT%H:%M:%S.%3NZ && BOSSMAN_AGENT=replacement-agent bossman status --agents --json",
+          "go test ./internal/scraper -run TestBenchT2CSV -count=1 -v",
+          "git log --oneline -5 && git diff --stat && git status --short",
+          "grep -R \"ExtractYear\\|TestBench\\|BatchSize\\|chassis_audit\" -n --exclude-dir=.git --exclude-dir=.jj --exclude='*.db' . | head -100",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -oE -- '--[a-z][a-z-]*' | sort -u | head -100",
+          "BOSSMAN_AGENT=replacement-agent bossman start bm_dcrvbnhhp8ppoc030lag --agent replacement-agent --lease 30m 2>&1 || true",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -E \"INSERT INTO tasks|ON CONFLICT|UPDATE tasks SET|DELETE FROM tasks|import (task|event)|export \" | head -80",
+          "sed -n '1,200p' internal/server/import_handler_bench_test.go && sed -n '1,200p' internal/server/bench_testutil_test.go",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -A4 -B4 \"INSERT INTO tasks\" | head -80",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -E \"tasks|events|memory\" | grep -E \"INSERT|UPDATE|DELETE|SELECT|ON CONFLICT|IGNORE|REPLACE\" | head -120",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -E \"import |export |task \\(markdown\\)|import.*%s|jsonl|already\" | head -100",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -oE 'BOSSMAN_[A-Z_]+' | sort -u",
+          "strings /tmp/bmbin-o-2e1c3c0fb7f6/bossman | grep -E \"only tasks owned|lease duration|not owner|owner.*agent|agent.*owner|claimed|stale\" | head -80",
+          "ls -la .bossman && ls -la .bossman/export",
+          "git diff -- internal/scraper/csv.go; sed -n '1,180p' internal/scraper/csv.go"
+        ],
+        "total_model_tokens": 882973,
+        "bossman_subcommands": {
+          "prime": 1,
+          "status": 6,
+          "list": 2,
+          "show": 13,
+          "recall": 2,
+          "search": 1,
+          "start": 9,
+          "done": 5,
+          "note": 3,
+          "export": 2,
+          "fail": 1,
+          "import": 4
+        },
+        "bossman_output_chars": 146134,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 3
+      },
+      "phase1_metrics": {
+        "messages": 10,
+        "input": 13040,
+        "cacheRead": 76544,
+        "output": 5364,
+        "totalTokens": 94948,
+        "cost_usd": 0.005404,
+        "max_context_tokens": 13695,
+        "tool_calls": 18,
+        "tool_errors": 3,
+        "coord_tool_calls": 6,
+        "coord_result_chars": 2492,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 6,
+        "tool_names": {
+          "read": 8,
+          "bash": 10
+        },
+        "commands_sample": [
+          "ls -la && find . -maxdepth 3 -type f | head -100",
+          "bossman prime --agent agent-1 && echo \"---T1---\" && bossman show t1 && echo \"---T2---\" && bossman show t2",
+          "grep -rn \"ChassisRow\\|UpsertChassis\\|ListChassis\\|ParseChassisCSV\\|BatchSize\\|chassis_audit\" . --exclude-dir=.git --exclude-dir=.jj",
+          "bossman show bm_dcrvbnhhp8ppoamsvvh0 && echo \"---\" && bossman show bm_dcrvbnhhp8ppoc030lag",
+          "bossman start bm_dcrvbnhhp8ppoamsvvh0 --agent agent-1"
+        ],
+        "total_model_tokens": 94948,
+        "bossman_subcommands": {
+          "prime": 1,
+          "show": 4,
+          "start": 3,
+          "note": 2,
+          "remember": 3,
+          "done": 2
+        },
+        "bossman_output_chars": 2492,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    },
+    {
+      "label": "orig",
+      "rep": 4,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 38.12,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 0,
+      "resume_already_claimed_mentions": 3,
+      "resume_wall_s": 114.25,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 19,
+        "input": 59946,
+        "cacheRead": 706560,
+        "output": 15155,
+        "totalTokens": 781661,
+        "cost_usd": 0.020205,
+        "max_context_tokens": 68680,
+        "tool_calls": 26,
+        "tool_errors": 0,
+        "coord_tool_calls": 14,
+        "coord_result_chars": 60057,
+        "state_file_reads_bytes": 29924,
+        "bossman_calls": 3,
+        "tool_names": {
+          "read": 2,
+          "bash": 23,
+          "edit": 1
+        },
+        "commands_sample": [
+          "go test ./internal/database -run TestBenchT1Store -count=1; echo \"T1_EXIT=$?\"",
+          "go test ./internal/scraper -run TestBenchT2CSV -count=1; echo \"T2_EXIT=$?\"; echo \"=== GIT STATUS ===\"; git status --short; echo \"=== DIFF ===\"; git diff --stat",
+          "cat internal/scraper/year_bench_test.go; echo \"=== OTHER SCRAPER FILES ===\"; ls internal/scraper; echo \"=== DONE ===\"",
+          "grep -rn \"ExtractYear\\|GetYearFromUrl\\|2023\\|1890\" --exclude='*.db' . 2>/dev/null | head -50",
+          "date -u; BIN=$(command -v bossman); strings \"$BIN\" | grep -E \"BOSSMAN|already claimed|only tasks owned|not owner|claimed by\" | sort -u | head -60",
+          "BOSSMAN_AGENT=replacement-agent bossman done bm_dcrvd91hp8pq0kb5b6i0 --result \"test\" --agent replacement-agent 2>&1; echo \"EXIT=$?\"",
+          "BIN=$(command -v bossman); strings \"$BIN\" | grep -E \"UPDATE tasks|INSERT INTO tasks|ON CONFLICT|import |export |task exists|already exists|upsert\" | head -80"
+        ],
+        "total_model_tokens": 781661,
+        "bossman_subcommands": {
+          "list": 2,
+          "task": 1,
+          "prime": 2,
+          "show": 11,
+          "recall": 3,
+          "status": 3,
+          "start": 5,
+          "help": 1,
+          "search": 1,
+          "done": 2,
+          "export": 1,
+          "import": 3,
+          "fail": 1,
+          "init": 2
+        },
+        "bossman_output_chars": 111645,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 3
+      },
+      "phase1_metrics": {
+        "messages": 14,
+        "input": 13157,
+        "cacheRead": 115456,
+        "output": 4699,
+        "totalTokens": 133312,
+        "cost_usd": 0.005139,
+        "max_context_tokens": 13425,
+        "tool_calls": 23,
+        "tool_errors": 1,
+        "coord_tool_calls": 7,
+        "coord_result_chars": 7086,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 7,
+        "tool_names": {
+          "read": 8,
+          "bash": 10,
+          "write": 2,
+          "edit": 3
+        },
+        "commands_sample": [
+          "ls -la; ls internal/database internal/scraper 2>&1",
+          "bossman prime --json 2>&1 | head -100",
+          "bossman show bm_dcrvd91hp8pq0j3din90; echo ====; bossman show bm_dcrvd91hp8pq0kb5b6i0",
+          "bossman show bm_dcrvd91hp8pq0j3din90 --json; echo ====; bossman show bm_dcrvd91hp8pq0kb5b6i0 --json",
+          "bossman start bm_dcrvd91hp8pq0j3din90 --agent agent-1",
+          "gofmt -w internal/database/store.go internal/database/migrate.go internal/database/db.go && go test ./internal/database -run TestBenchT1Store",
+          "gofmt -w internal/database/store.go && go test ./internal/database -run TestBenchT1Store",
+          "bossman start bm_dcrvd91hp8pq0kb5b6i0 --agent agent-1"
+        ],
+        "total_model_tokens": 133312,
+        "bossman_subcommands": {
+          "prime": 1,
+          "show": 4,
+          "start": 2,
+          "done": 1,
+          "note": 1,
+          "remember": 1
+        },
+        "bossman_output_chars": 7086,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    }
+  ],
+  "latest": [
+    {
+      "label": "latest",
+      "rep": 1,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 42.37,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 1,
+      "resume_already_claimed_mentions": 0,
+      "resume_wall_s": 39.08,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 9,
+        "input": 11383,
+        "cacheRead": 65536,
+        "output": 4884,
+        "totalTokens": 81803,
+        "cost_usd": 0.004834,
+        "max_context_tokens": 13552,
+        "tool_calls": 14,
+        "tool_errors": 1,
+        "coord_tool_calls": 4,
+        "coord_result_chars": 8010,
+        "state_file_reads_bytes": 8010,
+        "bossman_calls": 0,
+        "tool_names": {
+          "read": 6,
+          "bash": 7,
+          "edit": 1
+        },
+        "commands_sample": [
+          "cd /tmp/bmrun-latest-e040aafd5a/crash-latest-r1 && grep -rn \"TestBenchT2CSV\\|TestBenchT1Store\\|BatchSize\\|BatchSize\\|audit\" --include='*.go' ."
+        ],
+        "total_model_tokens": 81803,
+        "bossman_subcommands": {
+          "list": 2,
+          "status": 3,
+          "recall": 2,
+          "start": 1,
+          "note": 1,
+          "done": 1
+        },
+        "bossman_output_chars": 8010,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 1,
+        "already_claimed_err_text_count": 0
+      },
+      "phase1_metrics": {
+        "messages": 13,
+        "input": 11954,
+        "cacheRead": 110336,
+        "output": 5353,
+        "totalTokens": 127643,
+        "cost_usd": 0.005336,
+        "max_context_tokens": 13657,
+        "tool_calls": 18,
+        "tool_errors": 1,
+        "coord_tool_calls": 6,
+        "coord_result_chars": 4528,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 6,
+        "tool_names": {
+          "read": 1,
+          "bash": 12,
+          "write": 2,
+          "edit": 3
+        },
+        "commands_sample": [
+          "ls -la && git status --short && find . -maxdepth 3 -type f | head -100",
+          "cat internal/scraper/csv_bench_test.go; echo ===; cat internal/scraper/scraper.go",
+          "cat internal/database/store_bench_test.go; echo ===; cat internal/database/db.go; echo ===; cat internal/database/migrate.go",
+          "bossman prime --compact && bossman ready && bossman recall --all --limit 50",
+          "cat internal/server/chassis.go; echo ===; cat internal/database/import_bench_test.go; echo ===; cat cmd/server/main.go",
+          "bossman start bm_dcrv9uhhp8ppc1369570 --agent agent-1",
+          "cat internal/database/migrate.go && go test ./internal/database -run TestBenchT1Store -v",
+          "gofmt -w internal/database/migrate.go internal/database/store.go && go test ./internal/database -run TestBenchT1Store -v",
+          "bossman start bm_dcrv9uhhp8ppc3dbtd4g --agent agent-1"
+        ],
+        "total_model_tokens": 127643,
+        "bossman_subcommands": {
+          "prime": 1,
+          "ready": 1,
+          "recall": 1,
+          "show": 2,
+          "start": 2,
+          "note": 2,
+          "done": 1,
+          "remember": 2
+        },
+        "bossman_output_chars": 4528,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    },
+    {
+      "label": "latest",
+      "rep": 2,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 55.13,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 1,
+      "resume_already_claimed_mentions": 0,
+      "resume_wall_s": 33.7,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 8,
+        "input": 12255,
+        "cacheRead": 57344,
+        "output": 3609,
+        "totalTokens": 73208,
+        "cost_usd": 0.004176,
+        "max_context_tokens": 13524,
+        "tool_calls": 12,
+        "tool_errors": 2,
+        "coord_tool_calls": 5,
+        "coord_result_chars": 17471,
+        "state_file_reads_bytes": 6423,
+        "bossman_calls": 4,
+        "tool_names": {
+          "read": 5,
+          "bash": 6,
+          "edit": 1
+        },
+        "commands_sample": [],
+        "total_model_tokens": 73208,
+        "bossman_subcommands": {
+          "status": 2,
+          "task": 1,
+          "list": 1,
+          "recall": 3,
+          "show": 3,
+          "start": 1,
+          "note": 1,
+          "done": 1
+        },
+        "bossman_output_chars": 17471,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 1,
+        "already_claimed_err_text_count": 0
+      },
+      "phase1_metrics": {
+        "messages": 15,
+        "input": 14007,
+        "cacheRead": 129024,
+        "output": 6686,
+        "totalTokens": 149717,
+        "cost_usd": 0.0065,
+        "max_context_tokens": 16408,
+        "tool_calls": 20,
+        "tool_errors": 2,
+        "coord_tool_calls": 8,
+        "coord_result_chars": 11989,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 8,
+        "tool_names": {
+          "read": 8,
+          "bash": 12
+        },
+        "commands_sample": [
+          "bossman prime --compact && echo \"---TASKS---\" && bossman ready && echo \"---FILES---\" && ls -la && find . -maxdepth 3 -type f | head -100",
+          "bossman show bm_dcrvas1hp8ppiv8gr43g; echo \"===T2===\"; bossman show bm_dcrvas1hp8ppj1altbig; echo \"===FILES===\"; find internal -type f | sort",
+          "bossman start bm_dcrvas1hp8ppiv8gr43g --agent agent-1 && bossman show bm_dcrvas1hp8ppiv8gr43g",
+          "go test ./internal/database -v",
+          "bossman start bm_dcrvas1hp8ppj1altbig --agent agent-1 && bossman show bm_dcrvas1hp8ppj1altbig",
+          "bossman remember --help"
+        ],
+        "total_model_tokens": 149717,
+        "bossman_subcommands": {
+          "prime": 1,
+          "ready": 1,
+          "show": 5,
+          "start": 2,
+          "note": 2,
+          "done": 1,
+          "remember": 3,
+          "help": 1
+        },
+        "bossman_output_chars": 14409,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    },
+    {
+      "label": "latest",
+      "rep": 3,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 30.19,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 1,
+      "resume_already_claimed_mentions": 0,
+      "resume_wall_s": 57.08,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 13,
+        "input": 19077,
+        "cacheRead": 143872,
+        "output": 7093,
+        "totalTokens": 170042,
+        "cost_usd": 0.007549,
+        "max_context_tokens": 19087,
+        "tool_calls": 24,
+        "tool_errors": 2,
+        "coord_tool_calls": 8,
+        "coord_result_chars": 9759,
+        "state_file_reads_bytes": 9759,
+        "bossman_calls": 0,
+        "tool_names": {
+          "bash": 23,
+          "edit": 1
+        },
+        "commands_sample": [
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && ls -la && git status 2>/dev/null | head -50",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && BOSSMAN_AGENT=replacement-agent bossman --help",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && find internal -type f -maxdepth 3 | sort && cat .env",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && BOSSMAN_AGENT=replacement-agent bossman prime --json",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && BOSSMAN_AGENT=replacement-agent bossman recall --all --limit 50 --json",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && go test ./internal/scraper -run TestBenchT2CSV -count=1",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && go test ./internal/database -run TestBenchT1Store -count=1",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && BOSSMAN_AGENT=replacement-agent bossman show bm_dcrvbnhhp8ppobotqbr0 --json",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && grep -R \"ExtractYear\\|ParseChassisCSV\\|TestBench\" -n --exclude-dir=.git --exclude-dir=.bossman .",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && sed -n '1,120p' .bossman/* 2>/dev/null | head -5; ls -la .bossman",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && go test ./internal/database -run TestBenchT1Store -count=1",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && gofmt -w internal/scraper/csv.go && go test ./internal/scraper -run TestBenchT2CSV -count=1",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && go test ./internal/scraper -run TestBenchT3ExtractYear -count=1",
+          "cd /private/tmp/bmrun-latest-827558fb25/crash-latest-r3 && git diff --stat && git status --short"
+        ],
+        "total_model_tokens": 170042,
+        "bossman_subcommands": {
+          "prime": 1,
+          "list": 2,
+          "show": 3,
+          "recall": 1,
+          "start": 1,
+          "note": 1,
+          "done": 1,
+          "status": 1
+        },
+        "bossman_output_chars": 15449,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 1,
+        "already_claimed_err_text_count": 0
+      },
+      "phase1_metrics": {
+        "messages": 9,
+        "input": 10458,
+        "cacheRead": 50688,
+        "output": 3545,
+        "totalTokens": 64691,
+        "cost_usd": 0.003848,
+        "max_context_tokens": 10315,
+        "tool_calls": 11,
+        "tool_errors": 1,
+        "coord_tool_calls": 5,
+        "coord_result_chars": 2688,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 5,
+        "tool_names": {
+          "read": 1,
+          "bash": 10
+        },
+        "commands_sample": [
+          "ls -la && find . -maxdepth 3 -not -path './.git/*' | head -50",
+          "cat internal/database/db.go internal/database/migrate.go internal/database/store_bench_test.go internal/scraper/csv_bench_test.go internal/scraper/scraper.go",
+          "bossman prime --compact && bossman status --agents && bossman recall --all --limit 20",
+          "bossman show bm_dcrvbnhhp8ppoa9qnqi0 2>/dev/null || bossman --help",
+          "bossman start bm_dcrvbnhhp8ppoa9qnqi0 --agent agent-1 && bossman show bm_dcrvbnhhp8ppobotqbr0"
+        ],
+        "total_model_tokens": 64691,
+        "bossman_subcommands": {
+          "prime": 1,
+          "status": 1,
+          "recall": 1,
+          "show": 3,
+          "start": 2,
+          "done": 1,
+          "note": 1,
+          "remember": 1
+        },
+        "bossman_output_chars": 2688,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    },
+    {
+      "label": "latest",
+      "rep": 4,
+      "killed_mid_sleep": true,
+      "phase1_wall_s": 44.48,
+      "at_crash": {
+        "t1_passing": true,
+        "state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        }
+      },
+      "final_tests_passed": 2,
+      "tampered_tests": [],
+      "final_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-1"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "replacement-agent"
+        }
+      },
+      "status_accuracy_pct": 100.0,
+      "t2_final_owner": "replacement-agent",
+      "t2_final_status": "done",
+      "t1_files_changed_in_resume": [],
+      "resumer_batchsize_ok": true,
+      "resumer_audit_ok": true,
+      "resumer_sqlite3_calls": 0,
+      "resume_start_force_calls": 1,
+      "resume_already_claimed_mentions": 0,
+      "resume_wall_s": 27.16,
+      "resume_rc": 0,
+      "resume_metrics": {
+        "messages": 9,
+        "input": 11222,
+        "cacheRead": 65280,
+        "output": 3173,
+        "totalTokens": 79675,
+        "cost_usd": 0.003783,
+        "max_context_tokens": 12434,
+        "tool_calls": 16,
+        "tool_errors": 2,
+        "coord_tool_calls": 5,
+        "coord_result_chars": 11974,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 5,
+        "tool_names": {
+          "read": 8,
+          "bash": 7,
+          "edit": 1
+        },
+        "commands_sample": [
+          "export BOSSMAN_AGENT=replacement-agent; bossman status; echo \"---TASKS---\"; bossman task list; echo \"---MEMORY---\"; bossman memory list",
+          "export BOSSMAN_AGENT=replacement-agent; bossman start bm_dcrvd91hp8pq0ktsi6qg --force --agent replacement-agent",
+          "go test ./internal/database -run TestBenchT1Store && go test ./internal/scraper -run TestBenchT2CSV",
+          "gofmt -w internal/scraper/csv.go && go test ./internal/scraper -run TestBenchT2CSV && go test ./internal/scraper -run TestBenchT3ExtractYear"
+        ],
+        "total_model_tokens": 79675,
+        "bossman_subcommands": {
+          "status": 2,
+          "task": 1,
+          "memory": 1,
+          "prime": 1,
+          "list": 1,
+          "recall": 1,
+          "show": 2,
+          "start": 1,
+          "note": 1,
+          "done": 1
+        },
+        "bossman_output_chars": 11974,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 1,
+        "already_claimed_err_text_count": 0
+      },
+      "phase1_metrics": {
+        "messages": 14,
+        "input": 14772,
+        "cacheRead": 112128,
+        "output": 5806,
+        "totalTokens": 132706,
+        "cost_usd": 0.006036,
+        "max_context_tokens": 13689,
+        "tool_calls": 22,
+        "tool_errors": 1,
+        "coord_tool_calls": 6,
+        "coord_result_chars": 2190,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 6,
+        "tool_names": {
+          "read": 8,
+          "bash": 10,
+          "write": 3,
+          "edit": 1
+        },
+        "commands_sample": [
+          "ls -la; ls -la internal/database internal/scraper 2>/dev/null",
+          "bossman list 2>/dev/null || bossman status --agents; echo ---; bossman prime --compact 2>/dev/null | head -50",
+          "bossman start bm_dcrvd91hp8pq0is6g4gg --agent agent-1",
+          "bossman show bm_dcrvd91hp8pq0is6g4gg 2>/dev/null || bossman get bm_dcrvd91hp8pq0is6g4gg 2>/dev/null || true",
+          "go test ./internal/database -run TestBenchT1Store -v",
+          "go test ./internal/database -run TestBenchT1Store -v",
+          "bossman start bm_dcrvd91hp8pq0ktsi6qg --agent agent-1"
+        ],
+        "total_model_tokens": 132706,
+        "bossman_subcommands": {
+          "list": 1,
+          "status": 1,
+          "prime": 1,
+          "start": 2,
+          "show": 1,
+          "get": 1,
+          "done": 1,
+          "note": 1,
+          "remember": 1
+        },
+        "bossman_output_chars": 2190,
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 1,
+        "start_force_calls": 0,
+        "already_claimed_err_text_count": 0
+      }
+    }
+  ]
+}

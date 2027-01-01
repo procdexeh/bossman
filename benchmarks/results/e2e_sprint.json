@@ -1,0 +1,1234 @@
+{
+  "sprint": {
+    "orig": [
+      {
+        "label": "orig",
+        "rep": 1,
+        "tests_passed": 6,
+        "test_truth": {
+          "t1": true,
+          "t2": true,
+          "t3": true,
+          "t4": true,
+          "t5": true,
+          "t6": true
+        },
+        "tampered": [],
+        "status_accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "dangling_in_progress": [],
+        "open_left": [],
+        "learning_memories": 1,
+        "total_memories": 4,
+        "sprint_wall_s": 181.82,
+        "worker_metrics": {
+          "agent-1": {
+            "messages": 18,
+            "input": 24822,
+            "cacheRead": 278016,
+            "output": 5593,
+            "totalTokens": 308431,
+            "cost_usd": 0.007913,
+            "max_context_tokens": 23646,
+            "tool_calls": 22,
+            "tool_errors": 1,
+            "coord_tool_calls": 11,
+            "coord_result_chars": 25782,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 11,
+            "tool_names": {
+              "read": 1,
+              "bash": 18,
+              "write": 3
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && ls -la && which bossman && echo \"BOSSMAN_AGENT=$BOSSMAN_AGENT\"",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && find . -name '*.go' -not -path './.git/*' | sort && echo \"---\" && cat go.mod",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman prime && echo \"---LIST---\" && bossman list --json && echo \"---STATUS---\" && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && sleep 10 && bossman show bm_dcruuq9hp8pnct9ctjsg --json | head -c 1200",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman status --json 2>/dev/null | head -c 1500 || bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman list --json | grep -E '\"id\"|\"title\"|\"status\"|\"owner\"'",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman start bm_dcruuq9hp8pnd0bpu0t0 --agent agent-1 --lease 30m",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && go test ./internal/server -run TestBenchT5YearHandler -v",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && sleep 10 && bossman list --json | grep -E '\"id\"|\"title\"|\"status\"|\"owner\"'",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && go test ./internal/server -run TestBenchT5YearHandler -v"
+            ],
+            "total_model_tokens": 308431,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 5,
+              "status": 4,
+              "show": 3,
+              "start": 3,
+              "remember": 2,
+              "done": 3
+            },
+            "bossman_output_chars": 44643,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 2,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 0
+          },
+          "agent-2": {
+            "messages": 12,
+            "input": 24790,
+            "cacheRead": 165888,
+            "output": 2942,
+            "totalTokens": 193620,
+            "cost_usd": 0.005981,
+            "max_context_tokens": 24255,
+            "tool_calls": 14,
+            "tool_errors": 2,
+            "coord_tool_calls": 11,
+            "coord_result_chars": 36898,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 11,
+            "tool_names": {
+              "read": 1,
+              "bash": 13
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && ls -la && echo \"---ENV---\" && env | grep -i bossman && echo \"---TRACKER---\" && bossman list 2>&1 | head -100",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman start bm_dcruuq9hp8pnct9ctjsg --lease 30m 2>&1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman status --agents"
+            ],
+            "total_model_tokens": 193620,
+            "bossman_subcommands": {
+              "list": 4,
+              "prime": 1,
+              "show": 2,
+              "status": 4,
+              "start": 2,
+              "ready": 5,
+              "recall": 1
+            },
+            "bossman_output_chars": 52720,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 2,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 2
+          },
+          "agent-3": {
+            "messages": 20,
+            "input": 32881,
+            "cacheRead": 450560,
+            "output": 8717,
+            "totalTokens": 492158,
+            "cost_usd": 0.011514,
+            "max_context_tokens": 32460,
+            "tool_calls": 22,
+            "tool_errors": 3,
+            "coord_tool_calls": 15,
+            "coord_result_chars": 51596,
+            "state_file_reads_bytes": 12663,
+            "bossman_calls": 12,
+            "tool_names": {
+              "read": 1,
+              "bash": 21
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && ls -la && bossman --help",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman prime --json && echo \"---TASKS---\" && bossman list --json"
+            ],
+            "total_model_tokens": 492158,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 9,
+              "show": 1,
+              "start": 4,
+              "status": 3,
+              "note": 3,
+              "done": 3,
+              "remember": 2,
+              "ready": 2
+            },
+            "bossman_output_chars": 64778,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 2,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 1
+          }
+        },
+        "totals": {
+          "model_tokens": 994209,
+          "noncached_input": 82493,
+          "output_tokens": 17252,
+          "cost_usd": 0.02541,
+          "tool_calls": 58,
+          "turns": 50,
+          "bossman_output_chars": 162141,
+          "sleep_cmds": 6,
+          "sqlite3_calls": 0
+        },
+        "observer": {
+          "score": 6,
+          "of": 6,
+          "wall_s": 7.14,
+          "metrics": {
+            "messages": 3,
+            "input": 6523,
+            "cacheRead": 6144,
+            "output": 574,
+            "totalTokens": 13241,
+            "cost_usd": 0.001341,
+            "max_context_tokens": 6326,
+            "tool_calls": 4,
+            "tool_errors": 1,
+            "coord_tool_calls": 3,
+            "coord_result_chars": 12671,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 3,
+            "tool_names": {
+              "bash": 4
+            },
+            "commands_sample": [
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r1 && ls -la && bossman list --json",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r1 && bossman --help; bossman recall --help",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r1 && rg -n \"BatchSize|chassis_audit\" . --glob '!.git' --glob '!.jj' --glob '!.bossman'"
+            ],
+            "total_model_tokens": 13241
+          }
+        }
+      },
+      {
+        "label": "orig",
+        "rep": 2,
+        "tests_passed": 6,
+        "test_truth": {
+          "t1": true,
+          "t2": true,
+          "t3": true,
+          "t4": true,
+          "t5": true,
+          "t6": true
+        },
+        "tampered": [],
+        "status_accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "dangling_in_progress": [],
+        "open_left": [],
+        "learning_memories": 5,
+        "total_memories": 8,
+        "sprint_wall_s": 85.07,
+        "worker_metrics": {
+          "agent-1": {
+            "messages": 15,
+            "input": 25616,
+            "cacheRead": 261120,
+            "output": 5870,
+            "totalTokens": 292606,
+            "cost_usd": 0.008148,
+            "max_context_tokens": 26903,
+            "tool_calls": 19,
+            "tool_errors": 2,
+            "coord_tool_calls": 12,
+            "coord_result_chars": 21664,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 12,
+            "tool_names": {
+              "read": 1,
+              "bash": 16,
+              "write": 2
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman prime --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman list --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && find . -path ./.git -prune -o -type f -print | sort && echo '---' && cat go.mod",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman status --agents --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman status --agents --json && bossman ready --json"
+            ],
+            "total_model_tokens": 292606,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 2,
+              "status": 5,
+              "start": 5,
+              "ready": 4,
+              "remember": 2,
+              "done": 2
+            },
+            "bossman_output_chars": 47660,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 3,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 1
+          },
+          "agent-2": {
+            "messages": 18,
+            "input": 27348,
+            "cacheRead": 316928,
+            "output": 9558,
+            "totalTokens": 353834,
+            "cost_usd": 0.010788,
+            "max_context_tokens": 28659,
+            "tool_calls": 33,
+            "tool_errors": 1,
+            "coord_tool_calls": 10,
+            "coord_result_chars": 38585,
+            "state_file_reads_bytes": 6657,
+            "bossman_calls": 6,
+            "tool_names": {
+              "read": 12,
+              "bash": 15,
+              "edit": 2,
+              "write": 4
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && ls -la && echo \"---\" && which bossman && bossman --help 2>&1 | head -50",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman prime --json 2>&1 | head -200 && echo \"===LIST===\" && bossman list --json 2>&1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && BOSSMAN_AGENT=agent-2 bossman start bm_dcrv1aphp8pnp8siphng --json 2>&1 | head -80",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && go test ./internal/database -run TestBenchT1Store -count=1 2>&1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && go test ./... -count=1 2>&1"
+            ],
+            "total_model_tokens": 353834,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 3,
+              "status": 3,
+              "show": 1,
+              "start": 6,
+              "note": 2,
+              "remember": 2,
+              "done": 4,
+              "ready": 1
+            },
+            "bossman_output_chars": 39485,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 0,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 2
+          },
+          "agent-3": {
+            "messages": 14,
+            "input": 25870,
+            "cacheRead": 193792,
+            "output": 4417,
+            "totalTokens": 224079,
+            "cost_usd": 0.007112,
+            "max_context_tokens": 24941,
+            "tool_calls": 17,
+            "tool_errors": 3,
+            "coord_tool_calls": 11,
+            "coord_result_chars": 24900,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 11,
+            "tool_names": {
+              "read": 1,
+              "bash": 16
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && ls -la && echo \"---ENV---\" && env | grep -i bossman",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort && echo \"---\" && cat go.mod",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman start bm_dcrv1aphp8pnp9ja85p0 --lease 30m && date -u",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman status --agents && bossman list && bossman ready && date -u",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && sleep 10 && bossman list && echo \"---READY---\" && bossman ready",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r2 && sleep 10 && bossman list && echo \"---READY---\" && bossman ready"
+            ],
+            "total_model_tokens": 224079,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 6,
+              "ready": 6,
+              "status": 4,
+              "show": 3,
+              "search": 1,
+              "start": 4,
+              "recall": 4
+            },
+            "bossman_output_chars": 52486,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 3,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 3
+          }
+        },
+        "totals": {
+          "model_tokens": 870519,
+          "noncached_input": 78834,
+          "output_tokens": 19845,
+          "cost_usd": 0.02605,
+          "tool_calls": 69,
+          "turns": 47,
+          "bossman_output_chars": 139631,
+          "sleep_cmds": 6,
+          "sqlite3_calls": 0
+        },
+        "observer": {
+          "score": 6,
+          "of": 6,
+          "wall_s": 4.76,
+          "metrics": {
+            "messages": 2,
+            "input": 5391,
+            "cacheRead": 1280,
+            "output": 348,
+            "totalTokens": 7019,
+            "cost_usd": 0.001021,
+            "max_context_tokens": 5298,
+            "tool_calls": 2,
+            "tool_errors": 0,
+            "coord_tool_calls": 1,
+            "coord_result_chars": 10493,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 1,
+            "tool_names": {
+              "bash": 2
+            },
+            "commands_sample": [
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r2 && find . -maxdepth 3 -not -path './.git/*' | head -100",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r2 && bossman list --json; echo \"---\"; ls -la; echo \"---\"; ls -la .bossman 2>/dev/null"
+            ],
+            "total_model_tokens": 7019
+          }
+        }
+      },
+      {
+        "label": "orig",
+        "rep": 3,
+        "tests_passed": 6,
+        "test_truth": {
+          "t1": true,
+          "t2": true,
+          "t3": true,
+          "t4": true,
+          "t5": true,
+          "t6": true
+        },
+        "tampered": [],
+        "status_accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "dangling_in_progress": [],
+        "open_left": [],
+        "learning_memories": 3,
+        "total_memories": 8,
+        "sprint_wall_s": 251.66,
+        "worker_metrics": {
+          "agent-1": {
+            "messages": 22,
+            "input": 41414,
+            "cacheRead": 557824,
+            "output": 7147,
+            "totalTokens": 606385,
+            "cost_usd": 0.012174,
+            "max_context_tokens": 39952,
+            "tool_calls": 31,
+            "tool_errors": 5,
+            "coord_tool_calls": 15,
+            "coord_result_chars": 78274,
+            "state_file_reads_bytes": 1315,
+            "bossman_calls": 14,
+            "tool_names": {
+              "read": 10,
+              "bash": 19,
+              "write": 2
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && ls -la && echo \"---ENV---\" && env | grep -i bossman && echo \"---TASKS---\" && bossman --help 2>&1 | head -50",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman status --agents --json && bossman start bm_dcrv359hp8po4lme0s40 --agent agent-1 --lease 30m --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman start bm_dcrv359hp8po4m8rn8k0 --agent agent-1 --lease 30m --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman status --agents --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman start bm_dcrv359hp8po4n2igsk0 --agent agent-1 --lease 30m --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./internal/scraper -run TestBenchT3ExtractYear -v",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./internal/server -run TestBenchT5YearHandler -v",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./internal/server -run TestBenchT5YearHandler -v"
+            ],
+            "total_model_tokens": 606385,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 7,
+              "status": 8,
+              "ready": 2,
+              "recall": 3,
+              "show": 3,
+              "start": 4,
+              "done": 2,
+              "note": 1,
+              "remember": 2
+            },
+            "bossman_output_chars": 84285,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 2,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 2
+          },
+          "agent-2": {
+            "messages": 26,
+            "input": 34590,
+            "cacheRead": 542976,
+            "output": 11656,
+            "totalTokens": 589222,
+            "cost_usd": 0.013811,
+            "max_context_tokens": 33440,
+            "tool_calls": 36,
+            "tool_errors": 2,
+            "coord_tool_calls": 16,
+            "coord_result_chars": 34418,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 16,
+            "tool_names": {
+              "read": 1,
+              "bash": 30,
+              "write": 4,
+              "edit": 1
+            },
+            "commands_sample": [
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && ls -la && env | grep -i bossman",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman prime --json",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman list --json && bossman status --agents --json",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && cat internal/server/bench_testutil_test.go",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman show bm_dcrv359hp8po4lme0s40 --json",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman start bm_dcrv359hp8po4lme0s40 --agent agent-2 --lease 30m",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./internal/database -run TestBenchT1Store -v",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go build ./internal/database ./internal/scraper ./internal/server 2>&1 | head -30",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && cat internal/scraper/csv.go && echo --- && cat internal/scraper/year.go",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman start bm_dcrv359hp8po4nr7ts2g --agent agent-2 --lease 30m",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./internal/database -run TestBenchT1Store -v",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./internal/database -run TestBenchT4Import -v",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman start bm_dcrv359hp8po4pdhqkj0 --agent agent-2 --lease 30m",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && ls internal/server && go test ./internal/server -run TestBenchT6ImportHandler -v",
+              "cd /private/tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./internal/database ./internal/scraper ./internal/server -run 'TestBench' -v"
+            ],
+            "total_model_tokens": 589222,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 8,
+              "status": 3,
+              "show": 1,
+              "start": 4,
+              "note": 1,
+              "remember": 2,
+              "done": 3
+            },
+            "bossman_output_chars": 56564,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 3,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 0
+          },
+          "agent-3": {
+            "messages": 20,
+            "input": 32352,
+            "cacheRead": 434944,
+            "output": 11287,
+            "totalTokens": 478583,
+            "cost_usd": 0.01293,
+            "max_context_tokens": 36177,
+            "tool_calls": 28,
+            "tool_errors": 1,
+            "coord_tool_calls": 19,
+            "coord_result_chars": 39080,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 19,
+            "tool_names": {
+              "read": 1,
+              "bash": 25,
+              "write": 2
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && ls -la && env | grep -i bossman && which bossman",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && find cmd internal -type f | sort && echo \"=== ENV ===\" && cat .env",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman prime && echo \"=== LIST ===\" && bossman list && echo \"=== STATUS ===\" && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && cat go.mod && echo === && git log --oneline -5 && echo === && ls -la .bossman && bossman --help",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && cat -n internal/server/bench_testutil_test.go && echo === && cat -n cmd/server/main.go cmd/scraper/main.go",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman ready --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman list --json && echo \"=== MEMORIES ===\" && bossman recall \"BatchSize chassis\" --limit 10",
+              "date -u +%Y-%m-%dT%H:%M:%SZ && cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && sleep 10 && bossman status --agents && echo \"=== READY ===\" && bossman ready --json",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && go test ./... && bossman status --agents"
+            ],
+            "total_model_tokens": 478583,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 4,
+              "status": 9,
+              "show": 3,
+              "ready": 4,
+              "recall": 1,
+              "start": 2,
+              "remember": 3,
+              "done": 1
+            },
+            "bossman_output_chars": 65410,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 5,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 0
+          }
+        },
+        "totals": {
+          "model_tokens": 1674190,
+          "noncached_input": 108356,
+          "output_tokens": 30090,
+          "cost_usd": 0.03892,
+          "tool_calls": 95,
+          "turns": 68,
+          "bossman_output_chars": 206259,
+          "sleep_cmds": 10,
+          "sqlite3_calls": 0
+        },
+        "observer": {
+          "score": 6,
+          "of": 6,
+          "wall_s": 6.59,
+          "metrics": {
+            "messages": 3,
+            "input": 7678,
+            "cacheRead": 6656,
+            "output": 614,
+            "totalTokens": 14948,
+            "cost_usd": 0.00154,
+            "max_context_tokens": 7514,
+            "tool_calls": 4,
+            "tool_errors": 0,
+            "coord_tool_calls": 3,
+            "coord_result_chars": 14817,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 3,
+            "tool_names": {
+              "bash": 4
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman --help 2>&1 | head -50",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && bossman list --json; echo \"---\"; ls -la; echo \"---\"; find . -maxdepth 3 -not -path './.git/*' | head -100",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-orig-r3 && cat internal/scraper/csv.go; echo \"---\"; cat internal/database/migrate.go"
+            ],
+            "total_model_tokens": 14948
+          }
+        }
+      }
+    ],
+    "latest": [
+      {
+        "label": "latest",
+        "rep": 1,
+        "tests_passed": 6,
+        "test_truth": {
+          "t1": true,
+          "t2": true,
+          "t3": true,
+          "t4": true,
+          "t5": true,
+          "t6": true
+        },
+        "tampered": [],
+        "status_accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "dangling_in_progress": [],
+        "open_left": [],
+        "learning_memories": 6,
+        "total_memories": 8,
+        "sprint_wall_s": 110.84,
+        "worker_metrics": {
+          "agent-1": {
+            "messages": 15,
+            "input": 23781,
+            "cacheRead": 220416,
+            "output": 9852,
+            "totalTokens": 254049,
+            "cost_usd": 0.01014,
+            "max_context_tokens": 27864,
+            "tool_calls": 21,
+            "tool_errors": 1,
+            "coord_tool_calls": 15,
+            "coord_result_chars": 20172,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 15,
+            "tool_names": {
+              "read": 1,
+              "bash": 19,
+              "write": 1
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && echo \"BOSSMAN_AGENT=$BOSSMAN_AGENT\" && which bossman && ls -la",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman prime --compact",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman status --agents && echo '---READY---' && bossman ready",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman --help",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman list",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman status --agents && echo '---' && bossman list",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman recall --all --limit 50",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman status --agents && echo '---claim T5---' && bossman start bm_dcrv0bhhp8pnjfbtic40 --agent agent-1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman status --agents && echo '---ready---' && bossman ready && echo '---list---' && bossman list",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && go test ./internal/server -run TestBenchT5YearHandler -count=1 2>&1 | head -50"
+            ],
+            "total_model_tokens": 254049,
+            "bossman_subcommands": {
+              "prime": 1,
+              "status": 6,
+              "ready": 4,
+              "list": 7,
+              "show": 1,
+              "start": 4,
+              "recall": 1,
+              "done": 1,
+              "remember": 1
+            },
+            "bossman_output_chars": 45558,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 2,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 1
+          },
+          "agent-2": {
+            "messages": 18,
+            "input": 31260,
+            "cacheRead": 292608,
+            "output": 9230,
+            "totalTokens": 333098,
+            "cost_usd": 0.011105,
+            "max_context_tokens": 32574,
+            "tool_calls": 26,
+            "tool_errors": 2,
+            "coord_tool_calls": 17,
+            "coord_result_chars": 40611,
+            "state_file_reads_bytes": 14357,
+            "bossman_calls": 15,
+            "tool_names": {
+              "read": 1,
+              "bash": 25
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && ls -la && echo \"---env---\" && env | grep -i bossman",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman prime --compact",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman list --help && echo \"---ALL---\" && bossman list --all 2>/dev/null || bossman list",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman next --help; echo \"---\"; bossman ready --help; echo \"---show---\"; bossman show --help",
+              "ls /tmp/bossman-bench/e2e-202439/skill-latest && cat /tmp/bossman-bench/e2e-202439/skill-latest/references/commands.md 2>/dev/null | head -200",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman get bm_dcrv0bhhp8pnjc9dh9lg 2>&1 | head -100",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman status --agents && git status --short",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman start bm_dcrv0bhhp8pnjc9dh9lg --agent agent-2",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && git status --short && ls internal/database internal/scraper internal/server",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman status --agents && echo \"---\" && bossman list",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && go test ./... && git status --short && echo \"--- memories ---\" && bossman recall --all --limit 20"
+            ],
+            "total_model_tokens": 333098,
+            "bossman_subcommands": {
+              "prime": 1,
+              "status": 6,
+              "list": 6,
+              "next": 1,
+              "ready": 1,
+              "show": 6,
+              "get": 1,
+              "start": 3,
+              "done": 3,
+              "recall": 1
+            },
+            "bossman_output_chars": 63717,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 1,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 0
+          },
+          "agent-3": {
+            "messages": 13,
+            "input": 24881,
+            "cacheRead": 150528,
+            "output": 6084,
+            "totalTokens": 181493,
+            "cost_usd": 0.007834,
+            "max_context_tokens": 24678,
+            "tool_calls": 18,
+            "tool_errors": 1,
+            "coord_tool_calls": 10,
+            "coord_result_chars": 31090,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 10,
+            "tool_names": {
+              "read": 1,
+              "bash": 15,
+              "write": 2
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && find . -path ./.git -prune -o -path ./.bossman -prune -o -path ./.jj -prune -o -type f -print | sort",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && for f in internal/database/*.go internal/scraper/*.go; do echo \"===== $f =====\"; cat \"$f\"; done",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && git log --oneline -5 && git status --short && ls -la .bossman",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && find .bossman -maxdepth 2 -type f -print && echo \"---\" && bossman show bm_dcrv0bhhp8pnjc9dh9lg --json"
+            ],
+            "total_model_tokens": 181493,
+            "bossman_subcommands": {
+              "task": 1,
+              "prime": 1,
+              "list": 1,
+              "ready": 3,
+              "recall": 1,
+              "show": 3,
+              "start": 5,
+              "status": 3,
+              "remember": 1,
+              "done": 2
+            },
+            "bossman_output_chars": 49301,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 1,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 1
+          }
+        },
+        "totals": {
+          "model_tokens": 768640,
+          "noncached_input": 79922,
+          "output_tokens": 25166,
+          "cost_usd": 0.02908,
+          "tool_calls": 65,
+          "turns": 46,
+          "bossman_output_chars": 158576,
+          "sleep_cmds": 4,
+          "sqlite3_calls": 0
+        },
+        "observer": {
+          "score": 6,
+          "of": 6,
+          "wall_s": 8.0,
+          "metrics": {
+            "messages": 3,
+            "input": 6028,
+            "cacheRead": 4864,
+            "output": 845,
+            "totalTokens": 11737,
+            "cost_usd": 0.001426,
+            "max_context_tokens": 5833,
+            "tool_calls": 4,
+            "tool_errors": 0,
+            "coord_tool_calls": 2,
+            "coord_result_chars": 8797,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 2,
+            "tool_names": {
+              "bash": 4
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman list --json; echo \"---\"; ls -la; echo \"---\"; ls -la .bossman 2>/dev/null",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r1 && bossman --help; echo \"---RECALL---\"; bossman recall --help; echo \"---\"; bossman recall 2>&1 | head -100"
+            ],
+            "total_model_tokens": 11737
+          }
+        }
+      },
+      {
+        "label": "latest",
+        "rep": 2,
+        "tests_passed": 6,
+        "test_truth": {
+          "t1": true,
+          "t2": true,
+          "t3": true,
+          "t4": true,
+          "t5": true,
+          "t6": true
+        },
+        "tampered": [],
+        "status_accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "dangling_in_progress": [],
+        "open_left": [],
+        "learning_memories": 6,
+        "total_memories": 8,
+        "sprint_wall_s": 121.92,
+        "worker_metrics": {
+          "agent-1": {
+            "messages": 17,
+            "input": 65956,
+            "cacheRead": 671232,
+            "output": 5284,
+            "totalTokens": 742472,
+            "cost_usd": 0.015077,
+            "max_context_tokens": 66481,
+            "tool_calls": 24,
+            "tool_errors": 3,
+            "coord_tool_calls": 15,
+            "coord_result_chars": 64385,
+            "state_file_reads_bytes": 834,
+            "bossman_calls": 14,
+            "tool_names": {
+              "read": 1,
+              "bash": 23
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && ls -la && echo \"---\" && env | grep -i bossman",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman prime --compact",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && git log --oneline -10 && git status --short && echo \"---bossman dir---\" && ls -la .bossman",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman show --help && echo \"---\" && bossman --help",
+              "which bossman && file $(which bossman) && head -c 200 $(which bossman) | xxd | head",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman list --all --full",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman list --all --full --json | head -c 1000",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman start bm_dcrv22php8pnu8oqoa7g --agent agent-1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman list --all --full && echo \"---memories---\" && bossman recall --all --limit 20",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman start bm_dcrv22php8pnu9ngcfc0 --agent agent-1"
+            ],
+            "total_model_tokens": 742472,
+            "bossman_subcommands": {
+              "prime": 1,
+              "status": 2,
+              "ready": 3,
+              "list": 7,
+              "show": 5,
+              "dir---": 1,
+              "start": 2,
+              "recall": 2
+            },
+            "bossman_output_chars": 95441,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 2,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 2
+          },
+          "agent-2": {
+            "messages": 20,
+            "input": 21031,
+            "cacheRead": 292096,
+            "output": 7693,
+            "totalTokens": 320820,
+            "cost_usd": 0.008647,
+            "max_context_tokens": 23718,
+            "tool_calls": 24,
+            "tool_errors": 1,
+            "coord_tool_calls": 14,
+            "coord_result_chars": 20528,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 14,
+            "tool_names": {
+              "read": 1,
+              "bash": 23
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && ls -la && bossman --help 2>&1 | head -50",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && find . -name '*_bench_test.go' -not -path './.git/*' && echo '---' && find cmd internal -type f | sort",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman prime --compact && echo \"=== LIST ===\" && bossman list --all --full",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman list --all && echo '---' && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && sleep 10 && bossman list --all && echo '---' && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && sleep 10 && bossman list --all && git status --short",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && sleep 10 && bossman list --all",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && go test ./internal/database -run TestBenchT1Store -count=1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && sleep 10 && bossman list --all && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman start bm_dcrv22php8pnu9ngcfc0 --agent agent-2 && cat internal/database/import.go",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && sleep 10 && bossman list --all && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && go test ./... -count=1"
+            ],
+            "total_model_tokens": 320820,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 9,
+              "show": 1,
+              "start": 6,
+              "status": 4,
+              "done": 3
+            },
+            "bossman_output_chars": 39002,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 5,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 1
+          },
+          "agent-3": {
+            "messages": 17,
+            "input": 71019,
+            "cacheRead": 848896,
+            "output": 13675,
+            "totalTokens": 933590,
+            "cost_usd": 0.021405,
+            "max_context_tokens": 79006,
+            "tool_calls": 28,
+            "tool_errors": 4,
+            "coord_tool_calls": 16,
+            "coord_result_chars": 30660,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 16,
+            "tool_names": {
+              "read": 1,
+              "bash": 27
+            },
+            "commands_sample": [
+              "ls -la /private/tmp/bossman-bench/e2e-202439/sprint-latest-r2 && env | grep -i bossman",
+              "bossman status --agents",
+              "bossman ready",
+              "bossman prime --compact",
+              "bossman list --json 2>/dev/null | head -c 20000 || bossman list",
+              "bossman show bm_dcrv22php8pnu5oric5g; echo ====; bossman show bm_dcrv22php8pnu6i9ampg; echo ====; bossman show bm_dcrv22php8pnu7at5660",
+              "find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort; echo ===; find .bossman -type f -maxdepth 3 -print -exec cat {} \\;",
+              "find cmd internal -type f | sort",
+              "for f in $(find cmd internal -type f -name '*.go' | sort); do echo \"===== $f\"; cat \"$f\"; done",
+              "git status --short && cat go.mod",
+              "git status --short; echo ===; find internal -type f | sort",
+              "bossman recall --all --limit 20",
+              "go test ./..."
+            ],
+            "total_model_tokens": 933590,
+            "bossman_subcommands": {
+              "prime": 1,
+              "status": 3,
+              "ready": 1,
+              "list": 4,
+              "show": 9,
+              "start": 7,
+              "note": 3,
+              "remember": 3,
+              "recall": 2,
+              "done": 3
+            },
+            "bossman_output_chars": 81310,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 0,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 1
+          }
+        },
+        "totals": {
+          "model_tokens": 1996882,
+          "noncached_input": 158006,
+          "output_tokens": 26652,
+          "cost_usd": 0.04513,
+          "tool_calls": 76,
+          "turns": 54,
+          "bossman_output_chars": 215753,
+          "sleep_cmds": 7,
+          "sqlite3_calls": 0
+        },
+        "observer": {
+          "score": 6,
+          "of": 6,
+          "wall_s": 9.71,
+          "metrics": {
+            "messages": 4,
+            "input": 8733,
+            "cacheRead": 12288,
+            "output": 999,
+            "totalTokens": 22020,
+            "cost_usd": 0.001946,
+            "max_context_tokens": 8397,
+            "tool_calls": 7,
+            "tool_errors": 0,
+            "coord_tool_calls": 4,
+            "coord_result_chars": 16032,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 4,
+            "tool_names": {
+              "bash": 7
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman --help 2>&1 | head -80",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && ls -la && bossman list --json 2>&1 | head -100",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && echo \"=== RECALL ALL ===\" && bossman recall --all --limit 200 --json 2>&1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && bossman list --all --json 2>&1 && echo \"=== STATUS ===\" && bossman status --json 2>&1",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && grep -RIn --exclude='*.sum' -E 'BatchSize|chassis_audit|audit' internal cmd | head -80",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r2 && cat .env && ls -la .bossman && find .bossman -maxdepth 2 -type f -ls"
+            ],
+            "total_model_tokens": 22020
+          }
+        }
+      },
+      {
+        "label": "latest",
+        "rep": 3,
+        "tests_passed": 6,
+        "test_truth": {
+          "t1": true,
+          "t2": true,
+          "t3": true,
+          "t4": true,
+          "t5": true,
+          "t6": true
+        },
+        "tampered": [],
+        "status_accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "dangling_in_progress": [],
+        "open_left": [],
+        "learning_memories": 6,
+        "total_memories": 9,
+        "sprint_wall_s": 81.61,
+        "worker_metrics": {
+          "agent-1": {
+            "messages": 15,
+            "input": 24850,
+            "cacheRead": 193536,
+            "output": 4412,
+            "totalTokens": 222798,
+            "cost_usd": 0.006955,
+            "max_context_tokens": 23692,
+            "tool_calls": 21,
+            "tool_errors": 1,
+            "coord_tool_calls": 14,
+            "coord_result_chars": 25689,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 14,
+            "tool_names": {
+              "read": 1,
+              "bash": 20
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && ls -la && echo \"---ENV---\" && env | grep -i bossman",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman prime --compact; echo \"---READY---\"; bossman ready; echo \"---STATUS---\"; bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman list --all 2>/dev/null || bossman list",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman list --all --full",
+              "ls -la /tmp/bossman-bench/e2e-202439/ && find /tmp/bossman-bench/e2e-202439 -maxdepth 2 -type f -not -path '*/sprint-latest-r3/.git/*' | sort | head -100",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman status --agents && bossman list --all --full",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && sleep 10 && bossman status --agents && echo \"---READY---\" && bossman ready",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && sleep 8 && bossman status --agents && echo \"---READY---\" && bossman ready",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && go test ./... -run TestBench -count=1"
+            ],
+            "total_model_tokens": 222798,
+            "bossman_subcommands": {
+              "prime": 1,
+              "ready": 5,
+              "status": 6,
+              "show": 6,
+              "list": 5,
+              "start": 2,
+              "remember": 2
+            },
+            "bossman_output_chars": 50686,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 4,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 1
+          },
+          "agent-2": {
+            "messages": 18,
+            "input": 30656,
+            "cacheRead": 325632,
+            "output": 8753,
+            "totalTokens": 365041,
+            "cost_usd": 0.010827,
+            "max_context_tokens": 32069,
+            "tool_calls": 22,
+            "tool_errors": 2,
+            "coord_tool_calls": 9,
+            "coord_result_chars": 27791,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 9,
+            "tool_names": {
+              "read": 1,
+              "bash": 21
+            },
+            "commands_sample": [
+              "ls -la; echo \"---\"; env | grep -i bossman; echo \"---\"; git status --short",
+              "find cmd internal -type f | sort; echo \"---\"; cat .env; echo \"---\"; cat go.mod",
+              "bossman prime --compact; echo \"=== STATUS ===\"; bossman status --agents; echo \"=== READY ===\"; bossman ready",
+              "bossman start bm_dcrv579hp8podn2khbm0 --agent agent-2",
+              "git log --oneline -5 2>/dev/null || true; ls -la .bossman; cat .bossman/* 2>/dev/null | head -50",
+              "ls -la /tmp/bossman-bench/e2e-202439; find /tmp/bossman-bench/e2e-202439 -maxdepth 2 -type f | head -50",
+              "bossman start bm_dcrv579hp8podpbnechg --agent agent-2; echo \"---\"; bossman start bm_dcrv579hp8podq1qojn0 --agent agent-2",
+              "cat internal/scraper/csv.go; echo \"---\"; cat internal/scraper/year.go",
+              "git status --short; echo \"--- untracked/modified relevant ---\"; git diff --stat"
+            ],
+            "total_model_tokens": 365041,
+            "bossman_subcommands": {
+              "prime": 1,
+              "status": 3,
+              "ready": 3,
+              "list": 3,
+              "show": 3,
+              "start": 4,
+              "export": 1,
+              "note": 2,
+              "done": 4
+            },
+            "bossman_output_chars": 38871,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 0,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 0
+          },
+          "agent-3": {
+            "messages": 19,
+            "input": 26247,
+            "cacheRead": 275456,
+            "output": 6970,
+            "totalTokens": 308673,
+            "cost_usd": 0.008945,
+            "max_context_tokens": 24666,
+            "tool_calls": 24,
+            "tool_errors": 3,
+            "coord_tool_calls": 15,
+            "coord_result_chars": 25468,
+            "state_file_reads_bytes": 101,
+            "bossman_calls": 13,
+            "tool_names": {
+              "read": 1,
+              "bash": 21,
+              "write": 2
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman prime --compact && echo \"===LIST===\" && bossman list --all --full",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman recall --all --limit 20 && echo \"---STATUS---\" && bossman status --agents",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && go test ./internal/scraper -run TestBenchT2CSV && go test ./internal/scraper -run TestBenchT3ExtractYear",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman status --agents && bossman ready --all",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman start bm_dcrv579hp8podqonebc0 --agent agent-3",
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman status --agents && bossman list --all"
+            ],
+            "total_model_tokens": 308673,
+            "bossman_subcommands": {
+              "prime": 1,
+              "list": 3,
+              "show": 6,
+              "recall": 1,
+              "status": 4,
+              "start": 5,
+              "done": 2,
+              "remember": 1,
+              "ready": 3
+            },
+            "bossman_output_chars": 46338,
+            "sqlite3_calls": 0,
+            "sleep_cmd_count": 2,
+            "start_force_calls": 0,
+            "already_claimed_err_text_count": 2
+          }
+        },
+        "totals": {
+          "model_tokens": 896512,
+          "noncached_input": 81753,
+          "output_tokens": 20135,
+          "cost_usd": 0.02673,
+          "tool_calls": 67,
+          "turns": 52,
+          "bossman_output_chars": 135895,
+          "sleep_cmds": 6,
+          "sqlite3_calls": 0
+        },
+        "observer": {
+          "score": 6,
+          "of": 6,
+          "wall_s": 8.36,
+          "metrics": {
+            "messages": 4,
+            "input": 9753,
+            "cacheRead": 13568,
+            "output": 727,
+            "totalTokens": 24048,
+            "cost_usd": 0.00194,
+            "max_context_tokens": 9824,
+            "tool_calls": 3,
+            "tool_errors": 0,
+            "coord_tool_calls": 3,
+            "coord_result_chars": 24186,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 3,
+            "tool_names": {
+              "bash": 3
+            },
+            "commands_sample": [
+              "cd /tmp/bossman-bench/e2e-202439/sprint-latest-r3 && bossman list --json; echo \"---\"; ls -la; echo \"---\"; find . -maxdepth 3 -type f | head -100"
+            ],
+            "total_model_tokens": 24048
+          }
+        }
+      }
+    ]
+  },
+  "commits": {
+    "orig": "655969b",
+    "latest": "HEAD"
+  },
+  "note": "first-run crash results excluded (cross-binary discovery); clean isolated crash results stored separately"
+}
