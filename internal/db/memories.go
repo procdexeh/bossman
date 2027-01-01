@@ -240,14 +240,17 @@ type RecallOpts struct {
 	Limit int
 	Kind  string
 	Tag   string
+	All   bool
 }
 
 type RecallResult struct {
-	ID      string  `db:"id" json:"id"`
-	Kind    string  `db:"kind" json:"kind"`
-	Source  string  `db:"source" json:"source"`
-	Snippet string  `db:"snippet" json:"snippet"`
-	Rank    float64 `db:"rank" json:"rank"`
+	ID      string     `db:"id" json:"id"`
+	Kind    string     `db:"kind" json:"kind"`
+	Source  string     `db:"source" json:"source"`
+	Tags    StringList `db:"tags" json:"tags"`
+	Snippet string     `db:"snippet" json:"snippet"`
+	Content string     `db:"content" json:"content"`
+	Rank    float64    `db:"rank" json:"rank"`
 }
 
 // SanitizeFTSQuery turns arbitrary user input into a safe FTS5 MATCH
@@ -285,8 +288,14 @@ func SanitizeFTSQuery(query string) string {
 }
 
 // Recall performs an FTS5 BM25 search over non-superseded memories and returns
-// snippets. It never fails with an FTS syntax error on arbitrary input.
+// snippets. It never fails with an FTS syntax error on arbitrary input. When
+// opts.All is true or the query is empty/whitespace, it runs in list mode:
+// up to opts.Limit (default 50) non-superseded memories ordered by created_at
+// DESC, with full content in both snippet and content.
 func Recall(ctx context.Context, conn *sqlx.DB, opts RecallOpts) ([]RecallResult, error) {
+	if opts.All || strings.TrimSpace(opts.Query) == "" {
+		return recallList(ctx, conn, opts)
+	}
 	ftsQuery := SanitizeFTSQuery(opts.Query)
 	if ftsQuery == "" {
 		return []RecallResult{}, nil
@@ -296,7 +305,8 @@ func Recall(ctx context.Context, conn *sqlx.DB, opts RecallOpts) ([]RecallResult
 		limit = 5
 	}
 	query := `
-SELECT memories_fts.id AS id, m.kind AS kind, m.source AS source,
+SELECT memories_fts.id AS id, m.kind AS kind, m.source AS source, m.tags AS tags,
+       m.content AS content,
        snippet(memories_fts, 0, '[', ']', '…', 12) AS snippet,
        bm25(memories_fts) AS rank
 FROM memories_fts
@@ -328,6 +338,37 @@ WHERE memories_fts MATCH ? AND m.superseded_by IS NULL`
 		for _, r := range results {
 			_, _ = conn.ExecContext(ctx, `UPDATE memories SET last_used_at = ? WHERE id = ?`, now, r.ID)
 		}
+	}
+	return results, nil
+}
+
+func recallList(ctx context.Context, conn *sqlx.DB, opts RecallOpts) ([]RecallResult, error) {
+	limit := opts.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	query := `
+SELECT id, kind, source, tags, content, content AS snippet, 0 AS rank
+FROM memories
+WHERE superseded_by IS NULL`
+	args := []any{}
+	if kind := strings.TrimSpace(opts.Kind); kind != "" {
+		if !validMemoryKinds[kind] {
+			return nil, fmt.Errorf("invalid memory kind %q", kind)
+		}
+		query += ` AND kind = ?`
+		args = append(args, kind)
+	}
+	if tag := strings.TrimSpace(opts.Tag); tag != "" {
+		query += ` AND tags LIKE ? ESCAPE '\'`
+		args = append(args, `%"`+escapeLike(tag)+`"%`)
+	}
+	query += ` ORDER BY created_at DESC, id DESC LIMIT ?`
+	args = append(args, limit)
+
+	results := []RecallResult{}
+	if err := conn.SelectContext(ctx, &results, query, args...); err != nil {
+		return nil, fmt.Errorf("recall: %w", err)
 	}
 	return results, nil
 }

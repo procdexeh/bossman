@@ -142,7 +142,7 @@ func TestAddReadyBlockUnblockOrdering(t *testing.T) {
 	}
 
 	// Starting a blocked task must fail.
-	if _, err := StartTask(ctx, conn, blocked.ID, "alice", 30*time.Minute); err == nil || !strings.Contains(err.Error(), "blocked by") {
+	if _, err := StartTask(ctx, conn, blocked.ID, "alice", 30*time.Minute, false); err == nil || !strings.Contains(err.Error(), "blocked by") {
 		t.Fatalf("StartTask blocked error = %v, want blocked by", err)
 	}
 
@@ -211,7 +211,7 @@ func TestStartAtomicLeaseAndExpiry(t *testing.T) {
 	ctx := context.Background()
 	task := mustAdd(t, conn, AddTaskInput{Title: "claim me"})
 
-	sc, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute)
+	sc, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false)
 	if err != nil {
 		t.Fatalf("start alice: %v", err)
 	}
@@ -220,7 +220,7 @@ func TestStartAtomicLeaseAndExpiry(t *testing.T) {
 	}
 
 	// Different agent cannot claim unexpired lease.
-	_, err = StartTask(ctx, conn, task.ID, "bob", 30*time.Minute)
+	_, err = StartTask(ctx, conn, task.ID, "bob", 30*time.Minute, false)
 	if err == nil {
 		t.Fatalf("expected bob claim to fail")
 	}
@@ -236,7 +236,7 @@ func TestStartAtomicLeaseAndExpiry(t *testing.T) {
 	}
 
 	// Same agent can refresh the lease.
-	if _, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute); err != nil {
+	if _, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false); err != nil {
 		t.Fatalf("alice refresh failed: %v", err)
 	}
 
@@ -248,7 +248,7 @@ func TestStartAtomicLeaseAndExpiry(t *testing.T) {
 		wg.Add(1)
 		go func(agent string) {
 			defer wg.Done()
-			_, err := StartTask(ctx, conn, raceTask.ID, agent, 30*time.Minute)
+			_, err := StartTask(ctx, conn, raceTask.ID, agent, 30*time.Minute, false)
 			errs <- err
 		}(agent)
 	}
@@ -271,7 +271,7 @@ func TestStartAtomicLeaseAndExpiry(t *testing.T) {
 
 	// Expired lease can be reclaimed by another agent.
 	expTask := mustAdd(t, conn, AddTaskInput{Title: "expire"})
-	if _, err := StartTask(ctx, conn, expTask.ID, "alice", 1*time.Millisecond); err != nil {
+	if _, err := StartTask(ctx, conn, expTask.ID, "alice", 1*time.Millisecond, false); err != nil {
 		t.Fatalf("short lease start: %v", err)
 	}
 	time.Sleep(20 * time.Millisecond)
@@ -282,7 +282,7 @@ func TestStartAtomicLeaseAndExpiry(t *testing.T) {
 	if !stale.LeaseStale {
 		t.Fatalf("expected lease_stale true after expiry")
 	}
-	sc, err = StartTask(ctx, conn, expTask.ID, "bob", 30*time.Minute)
+	sc, err = StartTask(ctx, conn, expTask.ID, "bob", 30*time.Minute, false)
 	if err != nil {
 		t.Fatalf("bob reclaim after expiry: %v", err)
 	}
@@ -290,7 +290,7 @@ func TestStartAtomicLeaseAndExpiry(t *testing.T) {
 		t.Fatalf("reclaimed task = %+v", sc.Task)
 	}
 	// Alice is now the blocked-out agent.
-	if _, err := StartTask(ctx, conn, expTask.ID, "alice", 30*time.Minute); err == nil || !strings.Contains(err.Error(), "already claimed by bob until") {
+	if _, err := StartTask(ctx, conn, expTask.ID, "alice", 30*time.Minute, false); err == nil || !strings.Contains(err.Error(), "already claimed by bob until") {
 		t.Fatalf("alice reclaim error = %v, want already claimed by bob until", err)
 	}
 }
@@ -329,7 +329,7 @@ func TestConcurrentStartAcrossConnections(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			<-start
-			_, err := StartTask(context.Background(), conns[i], tasks[i].ID, fmt.Sprintf("agent-%d", i), 30*time.Minute)
+			_, err := StartTask(context.Background(), conns[i], tasks[i].ID, fmt.Sprintf("agent-%d", i), 30*time.Minute, false)
 			errs <- err
 		}(i)
 	}
@@ -366,7 +366,7 @@ func TestStartContext(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sc, err := StartTask(ctx, conn, child.ID, "alice", 30*time.Minute)
+	sc, err := StartTask(ctx, conn, child.ID, "alice", 30*time.Minute, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -667,7 +667,7 @@ func TestPrimeAfterReopen(t *testing.T) {
 	}
 	active := mustAdd(t, conn, AddTaskInput{Title: "active work"})
 	readyTask := mustAdd(t, conn, AddTaskInput{Title: "ready work", Priority: 2})
-	if _, err := StartTask(ctx, conn, active.ID, "alice", 30*time.Minute); err != nil {
+	if _, err := StartTask(ctx, conn, active.ID, "alice", 30*time.Minute, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Remember(ctx, conn, RememberInput{Content: "project uses sqlite WAL mode", Kind: "fact"}); err != nil {
@@ -747,7 +747,7 @@ func TestStatusAndNextAndShowData(t *testing.T) {
 	if err != nil || next == nil || next.ID != t1.ID {
 		t.Fatalf("next = %+v err=%v, want %s", next, err, t1.ID)
 	}
-	if _, err := StartTask(ctx, conn, t1.ID, "alice", time.Minute); err != nil {
+	if _, err := StartTask(ctx, conn, t1.ID, "alice", time.Minute, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := AddNote(ctx, conn, t1.ID, "halfway", "alice"); err != nil {
@@ -776,7 +776,7 @@ func TestStatusAndNextAndShowData(t *testing.T) {
 	if ev == nil || ev.Kind != "note" || ev.Payload != "halfway" {
 		t.Errorf("last event = %+v", ev)
 	}
-	if len(st.Agents["alice"]) != 1 || st.Agents["alice"][0].ID != t1.ID {
+	if alice := st.Agents["alice"]; alice.Agent != "alice" || alice.ActiveCount != 1 || len(alice.ActiveTaskIDs) != 1 || alice.ActiveTaskIDs[0] != t1.ID {
 		t.Errorf("agents grouping = %+v", st.Agents)
 	}
 
@@ -826,7 +826,7 @@ func TestAddNoteDoesNotShrinkLongLease(t *testing.T) {
 	ctx := context.Background()
 
 	long := mustAdd(t, conn, AddTaskInput{Title: "long lease"})
-	if _, err := StartTask(ctx, conn, long.ID, "alice", 2*time.Hour); err != nil {
+	if _, err := StartTask(ctx, conn, long.ID, "alice", 2*time.Hour, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := AddNote(ctx, conn, long.ID, "still working", "alice"); err != nil {
@@ -849,7 +849,7 @@ func TestAddNoteDoesNotShrinkLongLease(t *testing.T) {
 
 	// A short lease is still extended to ~30m from now.
 	short := mustAdd(t, conn, AddTaskInput{Title: "short lease"})
-	if _, err := StartTask(ctx, conn, short.ID, "bob", time.Minute); err != nil {
+	if _, err := StartTask(ctx, conn, short.ID, "bob", time.Minute, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := AddNote(ctx, conn, short.ID, "renew", "bob"); err != nil {
@@ -939,7 +939,7 @@ func TestPrimeBoundsActiveTasksAndBodies(t *testing.T) {
 	longBody := strings.Repeat("body ", 100)
 	for i := 0; i < 12; i++ {
 		task := mustAdd(t, conn, AddTaskInput{Title: fmt.Sprintf("active %d", i), Body: longBody})
-		if _, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute); err != nil {
+		if _, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -979,7 +979,7 @@ func TestExportImportRoundtrip(t *testing.T) {
 	if _, err := Link(ctx, src, parent.ID, child.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := StartTask(ctx, src, parent.ID, "alice", 30*time.Minute); err != nil {
+	if _, err := StartTask(ctx, src, parent.ID, "alice", 30*time.Minute, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := AddNote(ctx, src, parent.ID, "parent progress note", "alice"); err != nil {
@@ -1184,6 +1184,418 @@ func TestImportMarkdown(t *testing.T) {
 	}
 	if res.Memories != 0 || res.Skipped != 3 {
 		t.Errorf("md re-import result = %+v, want 0 new / 3 skipped", res)
+	}
+}
+
+func TestStartForceTakeoverAndBlockers(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+	task := mustAdd(t, conn, AddTaskInput{Title: "takeover target"})
+
+	if _, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false); err != nil {
+		t.Fatalf("start alice: %v", err)
+	}
+
+	// Without --force, a different agent cannot take an unexpired lease.
+	if _, err := StartTask(ctx, conn, task.ID, "bob", 30*time.Minute, false); err == nil || !strings.Contains(err.Error(), "already claimed by alice until") {
+		t.Fatalf("bob without force error = %v, want already claimed by alice until", err)
+	}
+	got, err := GetTask(ctx, conn, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Owner != "alice" || got.Status != "in_progress" {
+		t.Fatalf("task mutated after rejected force-less claim: %+v", got)
+	}
+
+	// With --force, a new agent takes over the unexpired lease and records why.
+	sc, err := StartTask(ctx, conn, task.ID, "bob", 15*time.Minute, true)
+	if err != nil {
+		t.Fatalf("bob forced takeover: %v", err)
+	}
+	if sc.Task.Owner != "bob" || sc.Task.Status != "in_progress" || sc.Task.LeaseUntil == nil {
+		t.Fatalf("takeover task = %+v", sc.Task)
+	}
+	if sc.TookOverFrom != "alice" {
+		t.Errorf("TookOverFrom = %q, want alice", sc.TookOverFrom)
+	}
+	events, err := RecentEvents(ctx, conn, task.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) == 0 {
+		t.Fatal("expected events after takeover")
+	}
+	last := events[len(events)-1]
+	if last.Kind != "started" || last.Agent != "bob" || last.Payload != "takeover from alice" {
+		t.Errorf("takeover event = %+v, want started by bob payload takeover from alice", last)
+	}
+
+	// --force must not bypass unfinished blockers.
+	blocker := mustAdd(t, conn, AddTaskInput{Title: "force blocker"})
+	blocked := mustAdd(t, conn, AddTaskInput{Title: "force blocked", BlockedBy: []string{blocker.ID}})
+	if _, err := StartTask(ctx, conn, blocked.ID, "bob", 30*time.Minute, true); err == nil || !strings.Contains(err.Error(), "blocked by") {
+		t.Fatalf("forced start of blocked task error = %v, want blocked by", err)
+	}
+	gotBlocked, err := GetTask(ctx, conn, blocked.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotBlocked.Status != "open" || gotBlocked.Owner != "" {
+		t.Errorf("blocked task mutated: %+v", gotBlocked)
+	}
+}
+
+func TestReleaseTaskReturnsToOpenPool(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+	task := mustAdd(t, conn, AddTaskInput{Title: "release me"})
+	if _, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+
+	released, err := ReleaseTask(ctx, conn, task.ID, "alice")
+	if err != nil {
+		t.Fatalf("ReleaseTask: %v", err)
+	}
+	if released.Status != "open" || released.Owner != "" || released.LeaseUntil != nil || released.ClosedAt != nil {
+		t.Fatalf("released task = %+v, want open with no owner/lease/closed_at", released)
+	}
+	if !readySet(t, conn)[task.ID] {
+		t.Errorf("released unblocked task %s should be ready", task.ID)
+	}
+	events, err := RecentEvents(ctx, conn, task.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) == 0 {
+		t.Fatal("expected release event")
+	}
+	last := events[len(events)-1]
+	if last.Kind != "note" || last.Agent != "alice" || last.Payload != "released by alice" {
+		t.Errorf("release event = %+v, want note by alice payload released by alice", last)
+	}
+
+	// Releasing non-in_progress tasks errors clearly.
+	if _, err := ReleaseTask(ctx, conn, task.ID, "alice"); err == nil || !strings.Contains(err.Error(), "cannot be released") {
+		t.Fatalf("release open error = %v, want cannot be released", err)
+	}
+	doneTask := mustAdd(t, conn, AddTaskInput{Title: "done release"})
+	if _, err := StartTask(ctx, conn, doneTask.ID, "bob", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := DoneTask(ctx, conn, doneTask.ID, "done", "", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReleaseTask(ctx, conn, doneTask.ID, "bob"); err == nil || !strings.Contains(err.Error(), "cannot be released") {
+		t.Fatalf("release done error = %v, want cannot be released", err)
+	}
+}
+
+func TestStatusRecentDoneAndAgents(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+
+	t1 := mustAdd(t, conn, AddTaskInput{Title: "done one"})
+	if _, err := StartTask(ctx, conn, t1.ID, "alice", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := DoneTask(ctx, conn, t1.ID, "result one", "", "alice"); err != nil {
+		t.Fatal(err)
+	}
+
+	t2 := mustAdd(t, conn, AddTaskInput{Title: "done two"})
+	if _, err := StartTask(ctx, conn, t2.ID, "alice", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+	longResult := strings.Repeat("r", 200)
+	if _, _, err := DoneTask(ctx, conn, t2.ID, longResult, "", "orchestrator"); err != nil {
+		t.Fatal(err)
+	}
+
+	t3 := mustAdd(t, conn, AddTaskInput{Title: "failed three"})
+	if _, err := StartTask(ctx, conn, t3.ID, "bob", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := FailTask(ctx, conn, t3.ID, "boom", "bob"); err != nil {
+		t.Fatal(err)
+	}
+
+	closed := map[string]string{
+		t1.ID: "2026-01-01T00:00:01.000Z",
+		t2.ID: "2026-01-01T00:00:02.000Z",
+		t3.ID: "2026-01-01T00:00:03.000Z",
+	}
+	for id, ts := range closed {
+		if _, err := conn.Exec(`UPDATE tasks SET closed_at = ? WHERE id = ?`, ts, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	st, err := Status(ctx, conn, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Counts["done"] != 2 || st.Counts["failed"] != 1 {
+		t.Errorf("counts = %+v, want done=2 failed=1", st.Counts)
+	}
+	if len(st.ActiveTasks) != 0 {
+		t.Errorf("active tasks = %+v, want none", st.ActiveTasks)
+	}
+	if len(st.RecentDone) != 3 {
+		t.Fatalf("recent done = %+v, want 3", st.RecentDone)
+	}
+	wantOrder := []string{t3.ID, t2.ID, t1.ID}
+	for i, want := range wantOrder {
+		if st.RecentDone[i].ID != want {
+			t.Errorf("recent done[%d] = %s, want %s", i, st.RecentDone[i].ID, want)
+		}
+	}
+	t2Done := st.RecentDone[1]
+	if t2Done.Status != "done" || t2Done.Owner != "alice" || t2Done.Title != "done two" {
+		t.Errorf("recent done entry = %+v", t2Done)
+	}
+	if len([]rune(t2Done.Result)) > 120 || !strings.HasSuffix(t2Done.Result, "…") {
+		t.Errorf("truncated result = %q (runes=%d), want <=120 with ellipsis", t2Done.Result, len([]rune(t2Done.Result)))
+	}
+	if t2Done.ClosedAt == nil || *t2Done.ClosedAt != closed[t2.ID] {
+		t.Errorf("recent done closed_at = %v, want %s", t2Done.ClosedAt, closed[t2.ID])
+	}
+
+	alice := st.Agents["alice"]
+	if alice.Agent != "alice" || alice.ActiveCount != 0 || len(alice.ActiveTaskIDs) != 0 {
+		t.Errorf("alice active summary = %+v", alice)
+	}
+	if alice.RecentDoneCount != 2 || len(alice.RecentDoneTaskIDs) != 2 || alice.RecentDoneTaskIDs[0] != t2.ID || alice.RecentDoneTaskIDs[1] != t1.ID {
+		t.Errorf("alice done summary = %+v, want [%s %s]", alice, t2.ID, t1.ID)
+	}
+	bob := st.Agents["bob"]
+	if bob.RecentDoneCount != 1 || len(bob.RecentDoneTaskIDs) != 1 || bob.RecentDoneTaskIDs[0] != t3.ID {
+		t.Errorf("bob summary = %+v, want [%s]", bob, t3.ID)
+	}
+
+	// Active and recent completed tasks are grouped together.
+	t4 := mustAdd(t, conn, AddTaskInput{Title: "active four"})
+	if _, err := StartTask(ctx, conn, t4.ID, "carol", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+	st, err = Status(ctx, conn, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.ActiveTasks) != 1 || st.ActiveTasks[0].ID != t4.ID {
+		t.Fatalf("active tasks = %+v, want %s", st.ActiveTasks, t4.ID)
+	}
+	carol := st.Agents["carol"]
+	if carol.Agent != "carol" || carol.ActiveCount != 1 || len(carol.ActiveTaskIDs) != 1 || carol.ActiveTaskIDs[0] != t4.ID || carol.RecentDoneCount != 0 {
+		t.Errorf("carol summary = %+v", carol)
+	}
+	if st.Agents["alice"].RecentDoneCount != 2 {
+		t.Errorf("alice summary after active task = %+v", st.Agents["alice"])
+	}
+}
+
+func TestPrimeOpenBlockedAndHint(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+
+	blocker := mustAdd(t, conn, AddTaskInput{Title: "failed blocker"})
+	dependent := mustAdd(t, conn, AddTaskInput{Title: "blocked open", BlockedBy: []string{blocker.ID}})
+	if _, err := FailTask(ctx, conn, blocker.ID, "failed", "alice"); err != nil {
+		t.Fatal(err)
+	}
+
+	prime, err := Prime(ctx, conn, 2000, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prime.OpenBlocked != 1 {
+		t.Errorf("open_blocked = %d, want 1 (dependent %s)", prime.OpenBlocked, dependent.ID)
+	}
+	if len(prime.ActiveTasks) != 0 || len(prime.ReadyTasks) != 0 {
+		t.Errorf("prime active=%+v ready=%+v, want none", prime.ActiveTasks, prime.ReadyTasks)
+	}
+	if strings.Contains(prime.Hint, "Add one") {
+		t.Errorf("hint = %q, must not only tell the user to Add one when tasks exist", prime.Hint)
+	}
+	if !strings.Contains(prime.Hint, "blocked") || !strings.Contains(prime.Hint, "status --agents") {
+		t.Errorf("hint = %q, want blocked counts and status --agents guidance", prime.Hint)
+	}
+	if prime.Counts["open"] != 1 || prime.Counts["failed"] != 1 {
+		t.Errorf("prime counts = %+v, want open=1 failed=1", prime.Counts)
+	}
+
+	// Active work with no ready tasks should mention resuming via next/status.
+	activeBlocker := mustAdd(t, conn, AddTaskInput{Title: "active blocker"})
+	mustAdd(t, conn, AddTaskInput{Title: "blocked by active", BlockedBy: []string{activeBlocker.ID}})
+	if _, err := StartTask(ctx, conn, activeBlocker.ID, "alice", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+	prime, err = Prime(ctx, conn, 2000, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prime.ActiveTasks) != 1 || len(prime.ReadyTasks) != 0 {
+		t.Fatalf("prime active=%d ready=%d, want 1/0", len(prime.ActiveTasks), len(prime.ReadyTasks))
+	}
+	if !strings.Contains(prime.Hint, "bossman next") || !strings.Contains(prime.Hint, "bossman status") {
+		t.Errorf("active/no-ready hint = %q, want bossman next and bossman status guidance", prime.Hint)
+	}
+}
+
+func TestRecallListMode(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+
+	oldFact, err := Remember(ctx, conn, RememberInput{
+		Content: "old auth fact that has been superseded and must stay hidden",
+		Kind:    "fact",
+		Tags:    []string{"auth"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	activeFact, err := Remember(ctx, conn, RememberInput{
+		Content: "active auth fact with complete full content for list mode",
+		Kind:    "fact",
+		Tags:    []string{"auth"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	activeDecision, err := Remember(ctx, conn, RememberInput{
+		Content: "active decision content for list mode",
+		Kind:    "decision",
+		Tags:    []string{"backend"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	newDecision, err := Remember(ctx, conn, RememberInput{
+		Content:    "new auth decision that replaces the old fact",
+		Kind:       "decision",
+		Tags:       []string{"auth"},
+		Supersedes: oldFact.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	createdAt := map[string]string{
+		activeFact.ID:     "2026-01-01T00:00:01.000Z",
+		activeDecision.ID: "2026-01-01T00:00:02.000Z",
+		newDecision.ID:    "2026-01-01T00:00:03.000Z",
+	}
+	for id, ts := range createdAt {
+		if _, err := conn.Exec(`UPDATE memories SET created_at = ? WHERE id = ?`, ts, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	checkAll := func(label string, got []RecallResult) {
+		t.Helper()
+		if len(got) != 3 {
+			t.Fatalf("%s len = %d, want 3: %+v", label, len(got), got)
+		}
+		wantOrder := []string{newDecision.ID, activeDecision.ID, activeFact.ID}
+		for i, want := range wantOrder {
+			if got[i].ID != want {
+				t.Errorf("%s[%d] = %s, want %s", label, i, got[i].ID, want)
+			}
+			if got[i].Snippet != got[i].Content || got[i].Content == "" {
+				t.Errorf("%s[%d] snippet/content mismatch: snippet=%q content=%q", label, i, got[i].Snippet, got[i].Content)
+			}
+			if got[i].ID == oldFact.ID {
+				t.Errorf("%s included superseded memory %s", label, oldFact.ID)
+			}
+		}
+		if got[0].Content != "new auth decision that replaces the old fact" {
+			t.Errorf("%s full content = %q", label, got[0].Content)
+		}
+		if len(got[0].Tags) == 0 || got[0].Tags[0] != "auth" {
+			t.Errorf("%s tags = %+v, want [auth]", label, got[0].Tags)
+		}
+	}
+
+	res, err := Recall(ctx, conn, RecallOpts{All: true})
+	if err != nil {
+		t.Fatalf("recall --all: %v", err)
+	}
+	checkAll("recall --all", res)
+
+	res, err = Recall(ctx, conn, RecallOpts{Query: ""})
+	if err != nil {
+		t.Fatalf("recall empty query: %v", err)
+	}
+	checkAll("recall empty", res)
+
+	res, err = Recall(ctx, conn, RecallOpts{Query: "   "})
+	if err != nil {
+		t.Fatalf("recall whitespace query: %v", err)
+	}
+	checkAll("recall whitespace", res)
+
+	res, err = Recall(ctx, conn, RecallOpts{All: true, Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 2 || res[0].ID != newDecision.ID || res[1].ID != activeDecision.ID {
+		t.Fatalf("recall --all --limit 2 = %+v, want %s then %s", res, newDecision.ID, activeDecision.ID)
+	}
+
+	res, err = Recall(ctx, conn, RecallOpts{Query: "", Kind: "fact"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 1 || res[0].ID != activeFact.ID {
+		t.Fatalf("recall list kind=fact = %+v, want only %s", res, activeFact.ID)
+	}
+
+	res, err = Recall(ctx, conn, RecallOpts{Query: "", Tag: "auth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 2 || res[0].ID != newDecision.ID || res[1].ID != activeFact.ID {
+		t.Fatalf("recall list tag=auth = %+v, want %s and %s", res, newDecision.ID, activeFact.ID)
+	}
+
+	// Normal non-empty FTS behavior still works, and a non-empty query that
+	// sanitizes to no tokens must not silently become list mode.
+	res, err = Recall(ctx, conn, RecallOpts{Query: "active auth fact"})
+	if err != nil {
+		t.Fatalf("recall FTS: %v", err)
+	}
+	if len(res) == 0 {
+		t.Errorf("expected FTS results for active auth fact")
+	}
+	res, err = Recall(ctx, conn, RecallOpts{Query: `"`})
+	if err != nil {
+		t.Fatalf("recall weird query: %v", err)
+	}
+	if len(res) != 0 {
+		t.Errorf("recall weird query = %+v, want no results", res)
+	}
+}
+
+func TestDoneTaskPreservesOwner(t *testing.T) {
+	conn, _ := openTestDB(t)
+	ctx := context.Background()
+	task := mustAdd(t, conn, AddTaskInput{Title: "owner preservation"})
+	if _, err := StartTask(ctx, conn, task.ID, "alice", 30*time.Minute, false); err != nil {
+		t.Fatal(err)
+	}
+	done, _, err := DoneTask(ctx, conn, task.ID, "closed by orchestrator", "", "orchestrator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Owner != "alice" {
+		t.Fatalf("done task owner = %q, want original owner alice", done.Owner)
+	}
+	events, err := RecentEvents(ctx, conn, task.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) == 0 || events[len(events)-1].Kind != "done" || events[len(events)-1].Agent != "orchestrator" {
+		t.Errorf("done event = %+v, want done by orchestrator", events)
 	}
 }
 

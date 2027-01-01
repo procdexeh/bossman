@@ -9,9 +9,9 @@ product rationale and phases.
 
 - Entry point: `cmd/bossman/main.go`; it parses and dispatches subcommands.
 - Output: human-readable by default, `--json` on every command.
-- Commands: `init`, `prime`, `add`, `list`, `show`, `ready`, `next`, `start`, `note`,
-  `done`, `fail`, `block`, `unblock`, `link`, `remember`, `recall`, `search`,
-  `status`, `export`, `import`.
+- Commands: `init`, `prime`, `add`, `list`, `show`, `ready`, `next`, `start`,
+  `release`, `note`, `done`, `fail`, `block`, `unblock`, `link`, `remember`,
+  `recall`, `search`, `status`, `export`, `import`.
 - `init` creates `.bossman/`, ensures the gitignore entry, and installs the skill and
   session-start script.
 
@@ -54,10 +54,17 @@ The SQLite files are gitignored (`.bossman/*.db*`) and must never be committed.
 - the task is `in_progress` with an expired lease.
 
 It is rejected if an unfinished `blocks` predecessor exists, or if another active
-owner holds a live lease. A successful claim sets `owner`, `lease_until`, status
-`in_progress`, emits a `started` event, and prints task context (parent chain,
-learnings, sibling status). `note` emits progress/heartbeat events; `status --agents`
-reports active work and stale leases.
+owner holds a live lease (strict claim by default). With `--force`, an `in_progress`
+task whose owner is a dead agent with an unexpired lease may be taken over; takeover
+still rejects unfinished blockers and records a `started` event with payload
+`takeover from <old-owner>`. `bossman release <id>` returns an `in_progress` task to
+`open`, clearing `owner` and `lease_until`, and records a `note` event
+(`released by <agent>`). `bossman done` may close a task from any agent/orchestrator
+and preserves the original `owner` when set. A successful claim sets `owner`,
+`lease_until`, status `in_progress`, emits a `started` event, and prints task context
+(parent chain, learnings, sibling status). `note` emits progress/heartbeat events;
+`status --agents` reports active work, stale leases, recent completions, and
+per-owner active/done summaries.
 
 ## Retrieval
 
@@ -66,7 +73,8 @@ reports active work and stale leases.
 - Task search in `search` uses tokenized SQL `LIKE` over task `title`/`body`
   (every whitespace token must match; AND across tokens), combined with `recall`
   over memories. A dedicated task FTS index is deferred.
-- `recall` supports `--limit`, `--kind`, `--tag`, and `--global`.
+- `recall` supports `--limit`, `--kind`, `--tag`, `--all`, and `--global`; `--all`
+  or an empty query lists non-superseded memories (full content) without FTS syntax.
 - `prime` assembles a token-bounded session brief (active task, inbox, recent
   learnings, hint) constrained by `--max-tokens`.
 - No embeddings, vectors, or hybrid search in the MVP.

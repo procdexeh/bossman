@@ -319,17 +319,20 @@ func defaultAgent(agent string) string {
 }
 
 type StartContext struct {
-	Task        *Task          `json:"task"`
-	ParentChain []Task         `json:"parent_chain"`
-	Blockers    []Task         `json:"blockers"`
-	Siblings    []Task         `json:"siblings"`
-	Memories    []RecallResult `json:"memories"`
+	Task         *Task          `json:"task"`
+	ParentChain  []Task         `json:"parent_chain"`
+	Blockers     []Task         `json:"blockers"`
+	Siblings     []Task         `json:"siblings"`
+	Memories     []RecallResult `json:"memories"`
+	TookOverFrom string         `json:"took_over_from,omitempty"`
 }
 
 // StartTask atomically claims a task for agent with a lease. It rejects tasks
 // with unfinished blockers and tasks claimed by another agent with an
-// unexpired lease.
-func StartTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, agent string, lease time.Duration) (*StartContext, error) {
+// unexpired lease. When force is true, an in_progress task held by another
+// agent with an unexpired lease may be taken over; the started event records
+// the previous owner.
+func StartTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, agent string, lease time.Duration, force bool) (*StartContext, error) {
 	agent = defaultAgent(agent)
 	if lease == 0 {
 		lease = 30 * time.Minute
@@ -362,6 +365,7 @@ func StartTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, agent string, lea
 		return nil, fmt.Errorf("task %s is blocked by %s", task.ID, strings.Join(ids, ", "))
 	}
 
+	tookOverFrom := ""
 	switch task.Status {
 	case "open":
 		// claimable
@@ -377,7 +381,10 @@ func StartTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, agent string, lea
 			if owner == "" {
 				owner = "unknown"
 			}
-			return nil, fmt.Errorf("already claimed by %s until %s", owner, until)
+			if !force {
+				return nil, fmt.Errorf("already claimed by %s until %s", owner, until)
+			}
+			tookOverFrom = owner
 		}
 	default:
 		return nil, fmt.Errorf("task %s has status %s and cannot be started", task.ID, task.Status)
@@ -385,6 +392,10 @@ func StartTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, agent string, lea
 
 	leaseUntil := FormatTime(now.Add(lease))
 	updatedAt := FormatTime(now)
+	startedPayload := ""
+	if tookOverFrom != "" {
+		startedPayload = "takeover from " + tookOverFrom
+	}
 	if _, err := tx.ExecContext(ctx, `
 UPDATE tasks SET status = 'in_progress', owner = ?, lease_until = ?, updated_at = ?, closed_at = NULL
 WHERE id = ?`, agent, leaseUntil, updatedAt, task.ID); err != nil {
@@ -392,7 +403,7 @@ WHERE id = ?`, agent, leaseUntil, updatedAt, task.ID); err != nil {
 	}
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO events (id, task_id, agent, kind, payload, created_at)
-VALUES (?, ?, ?, 'started', '', ?)`, newEventID(), task.ID, agent, updatedAt); err != nil {
+VALUES (?, ?, ?, 'started', ?, ?)`, newEventID(), task.ID, agent, startedPayload, updatedAt); err != nil {
 		return nil, fmt.Errorf("insert started event: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -451,12 +462,52 @@ VALUES (?, ?, ?, 'started', '', ?)`, newEventID(), task.ID, agent, updatedAt); e
 	}
 
 	return &StartContext{
-		Task:        fresh,
-		ParentChain: parents,
-		Blockers:    blockersFresh,
-		Siblings:    siblings,
-		Memories:    memories,
+		Task:         fresh,
+		ParentChain:  parents,
+		Blockers:     blockersFresh,
+		Siblings:     siblings,
+		Memories:     memories,
+		TookOverFrom: tookOverFrom,
 	}, nil
+}
+
+// ReleaseTask returns an in_progress task to the open pool, clearing owner and
+// lease, and records a note event attributing the release to agent.
+func ReleaseTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, agent string) (*Task, error) {
+	agent = defaultAgent(agent)
+	nowStr := Now()
+
+	tx, err := conn.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	task, err := getTaskQ(ctx, tx, idOrPrefix)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("task not found: %s: %w", idOrPrefix, sql.ErrNoRows)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if task.Status != "in_progress" {
+		return nil, fmt.Errorf("task %s has status %s and cannot be released (must be in_progress)", task.ID, task.Status)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+UPDATE tasks SET status = 'open', owner = '', lease_until = NULL, updated_at = ?, closed_at = NULL
+WHERE id = ?`, nowStr, task.ID); err != nil {
+		return nil, fmt.Errorf("release task: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+INSERT INTO events (id, task_id, agent, kind, payload, created_at)
+VALUES (?, ?, ?, 'note', ?, ?)`, newEventID(), task.ID, agent, "released by "+agent, nowStr); err != nil {
+		return nil, fmt.Errorf("insert release event: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return GetTask(ctx, conn, task.ID)
 }
 
 // AddNote appends a note event and, for in_progress tasks, extends the lease
@@ -734,21 +785,35 @@ type StatusEntry struct {
 	LastEvent *Event `json:"last_event"`
 }
 
-type StatusResult struct {
-	Counts      map[string]int           `json:"counts"`
-	ActiveTasks []StatusEntry            `json:"active_tasks"`
-	Agents      map[string][]StatusEntry `json:"agents"`
+type RecentDoneTask struct {
+	ID       string  `db:"id" json:"id"`
+	Title    string  `db:"title" json:"title"`
+	Status   string  `db:"status" json:"status"`
+	Owner    string  `db:"owner" json:"owner"`
+	Result   string  `db:"result" json:"result"`
+	ClosedAt *string `db:"closed_at" json:"closed_at"`
 }
 
-// Status returns status counts, active (in_progress) tasks with last event, and
-// optionally groups active tasks by owner.
-func Status(ctx context.Context, conn *sqlx.DB, groupByAgent bool) (*StatusResult, error) {
-	res := &StatusResult{
-		Counts: map[string]int{
-			"open": 0, "in_progress": 0, "blocked": 0,
-			"done": 0, "failed": 0, "cancelled": 0,
-		},
-		ActiveTasks: []StatusEntry{},
+// AgentSummary groups active and recently completed work by owner.
+type AgentSummary struct {
+	Agent             string   `json:"agent"`
+	ActiveCount       int      `json:"active_count"`
+	ActiveTaskIDs     []string `json:"active_task_ids"`
+	RecentDoneCount   int      `json:"recent_done_count"`
+	RecentDoneTaskIDs []string `json:"recent_done_task_ids"`
+}
+
+type StatusResult struct {
+	Counts      map[string]int          `json:"counts"`
+	ActiveTasks []StatusEntry           `json:"active_tasks"`
+	RecentDone  []RecentDoneTask        `json:"recent_done"`
+	Agents      map[string]AgentSummary `json:"agents"`
+}
+
+func taskStatusCounts(ctx context.Context, conn *sqlx.DB) (map[string]int, error) {
+	counts := map[string]int{
+		"open": 0, "in_progress": 0, "blocked": 0,
+		"done": 0, "failed": 0, "cancelled": 0,
 	}
 	var rows []struct {
 		Status string `db:"status"`
@@ -758,7 +823,37 @@ func Status(ctx context.Context, conn *sqlx.DB, groupByAgent bool) (*StatusResul
 		return nil, err
 	}
 	for _, r := range rows {
-		res.Counts[r.Status] = r.N
+		counts[r.Status] = r.N
+	}
+	return counts, nil
+}
+
+func truncateRunes(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	if max == 1 {
+		return "…"
+	}
+	return string(r[:max-1]) + "…"
+}
+
+// Status returns status counts, active (in_progress) tasks with last event,
+// the most recently closed tasks, and optionally groups active and recently
+// completed tasks by owner.
+func Status(ctx context.Context, conn *sqlx.DB, groupByAgent bool) (*StatusResult, error) {
+	counts, err := taskStatusCounts(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	res := &StatusResult{
+		Counts:      counts,
+		ActiveTasks: []StatusEntry{},
+		RecentDone:  []RecentDoneTask{},
 	}
 
 	var active []Task
@@ -769,7 +864,18 @@ func Status(ctx context.Context, conn *sqlx.DB, groupByAgent bool) (*StatusResul
 	now := time.Now().UTC()
 	markStale(active, now)
 	if groupByAgent {
-		res.Agents = map[string][]StatusEntry{}
+		res.Agents = map[string]AgentSummary{}
+	}
+	summaryFor := func(owner string) AgentSummary {
+		s, ok := res.Agents[owner]
+		if !ok {
+			s = AgentSummary{
+				Agent:             owner,
+				ActiveTaskIDs:     []string{},
+				RecentDoneTaskIDs: []string{},
+			}
+		}
+		return s
 	}
 	for i := range active {
 		ev, err := lastEventQ(ctx, conn, active[i].ID)
@@ -780,10 +886,33 @@ func Status(ctx context.Context, conn *sqlx.DB, groupByAgent bool) (*StatusResul
 		res.ActiveTasks = append(res.ActiveTasks, entry)
 		if groupByAgent {
 			owner := active[i].Owner
-			if owner == "" {
-				owner = ""
-			}
-			res.Agents[owner] = append(res.Agents[owner], entry)
+			s := summaryFor(owner)
+			s.ActiveCount++
+			s.ActiveTaskIDs = append(s.ActiveTaskIDs, active[i].ID)
+			res.Agents[owner] = s
+		}
+	}
+
+	recent := []RecentDoneTask{}
+	if err := conn.SelectContext(ctx, &recent, `
+SELECT id, title, status, owner, result, closed_at FROM tasks
+WHERE status IN ('done', 'failed')
+ORDER BY closed_at DESC, updated_at DESC, id DESC LIMIT 10`); err != nil {
+		return nil, err
+	}
+	if recent == nil {
+		recent = []RecentDoneTask{}
+	}
+	for i := range recent {
+		recent[i].Result = truncateRunes(recent[i].Result, 120)
+	}
+	res.RecentDone = recent
+	if groupByAgent {
+		for _, r := range recent {
+			s := summaryFor(r.Owner)
+			s.RecentDoneCount++
+			s.RecentDoneTaskIDs = append(s.RecentDoneTaskIDs, r.ID)
+			res.Agents[r.Owner] = s
 		}
 	}
 	return res, nil
@@ -795,21 +924,41 @@ const (
 )
 
 type PrimeResult struct {
-	ActiveTasks    []Task   `json:"active_tasks"`
-	ReadyTasks     []Task   `json:"ready_tasks"`
-	RecentMemories []Memory `json:"recent_memories"`
-	Hint           string   `json:"hint"`
+	Counts         map[string]int `json:"counts"`
+	ActiveTasks    []Task         `json:"active_tasks"`
+	ReadyTasks     []Task         `json:"ready_tasks"`
+	RecentMemories []Memory       `json:"recent_memories"`
+	OpenBlocked    int            `json:"open_blocked"`
+	Hint           string         `json:"hint"`
 }
 
-// Prime builds the single-call session-start payload: up to 10 active tasks,
-// top 5 ready tasks, top 5 non-superseded memories bounded to roughly maxTokens
-// (about 4 characters per token), and a hint. Task bodies are truncated to 160
-// bytes so task payloads cannot blow the session-start budget.
+// Prime builds the single-call session-start payload: status counts, up to 10
+// active tasks, top 5 ready tasks, top 5 non-superseded memories bounded to
+// roughly maxTokens (about 4 characters per token), and a hint. Task bodies
+// are truncated to 160 bytes so task payloads cannot blow the session-start
+// budget.
 func Prime(ctx context.Context, conn *sqlx.DB, maxTokens int, agent string) (*PrimeResult, error) {
 	if maxTokens <= 0 {
 		maxTokens = 2000
 	}
 	now := time.Now().UTC()
+
+	counts, err := taskStatusCounts(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+
+	var openBlocked int
+	if err := conn.GetContext(ctx, &openBlocked, `
+SELECT COUNT(*) FROM tasks t
+WHERE t.status = 'open'
+  AND EXISTS (
+    SELECT 1 FROM edges e JOIN tasks b ON b.id = e.from_id
+    WHERE e.to_id = t.id AND e.kind = 'blocks'
+      AND b.status NOT IN ('done', 'cancelled')
+  )`); err != nil {
+		return nil, err
+	}
 
 	active := []Task{}
 	if err := conn.SelectContext(ctx, &active,
@@ -855,20 +1004,33 @@ ORDER BY created_at DESC, id DESC LIMIT 5`); err != nil {
 		budget -= len(content)
 	}
 
+	closed := counts["done"] + counts["failed"]
+	total := 0
+	for _, n := range counts {
+		total += n
+	}
 	hint := ""
 	switch {
 	case len(active) > 0:
-		hint = fmt.Sprintf("Active task %s (%s). Continue it or run `bossman next` for the next task.", active[0].ID, active[0].Title)
+		if len(ready) == 0 {
+			hint = fmt.Sprintf("Active task %s (%s); no ready tasks. Resume it with `bossman next` or inspect with `bossman status --agents`.", active[0].ID, active[0].Title)
+		} else {
+			hint = fmt.Sprintf("Active task %s (%s). Continue it or run `bossman next` for the next task; run `bossman status --agents` to inspect.", active[0].ID, active[0].Title)
+		}
 	case len(ready) > 0:
 		hint = fmt.Sprintf("No active task. Start %s with `bossman start %s`.", ready[0].ID, ready[0].ID)
+	case total == 0:
+		hint = `No tasks yet. Add one with ` + "`bossman add \"title\"`" + ` and run ` + "`bossman next`" + `.`
 	default:
-		hint = `No active or ready tasks. Add one with ` + "`bossman add \"title\"`" + ` and run ` + "`bossman next`" + `.`
+		hint = fmt.Sprintf("No active or ready tasks: %d open tasks blocked by unfinished dependencies, %d tasks done. Run 'bossman status --agents' to inspect.", openBlocked, closed)
 	}
 
 	return &PrimeResult{
+		Counts:         counts,
 		ActiveTasks:    active,
 		ReadyTasks:     ready,
 		RecentMemories: trimmed,
+		OpenBlocked:    openBlocked,
 		Hint:           hint,
 	}, nil
 }

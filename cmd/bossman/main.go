@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -59,6 +60,8 @@ func run(argv []string) error {
 		return a.cmdNext(rest)
 	case "start":
 		return a.cmdStart(rest)
+	case "release":
+		return a.cmdRelease(rest)
 	case "note":
 		return a.cmdNote(rest)
 	case "done":
@@ -97,13 +100,14 @@ func printUsage(w io.Writer) {
 
 Commands:
   init        create .bossman/, database, skill install, AGENTS.md pointer
-  prime       one-call session start (active tasks, ready tasks, memories, hint)
+  prime       one-call session start (counts, active tasks, ready tasks, memories, hint)
   add         create a task
   list        list tasks
   show        show a task with blockers, children, and recent events
   ready       list unblocked open tasks
   next        best next task (own active task, else first ready)
-  start       atomically claim a task and print context
+  start       atomically claim a task and print context (--lease, --agent, --force)
+  release     return an in_progress task to the open pool (--agent)
   note        add a progress note (extends lease while in_progress)
   done        mark a task done (optional --result, --learn)
   fail        mark a task failed (--reason)
@@ -111,11 +115,26 @@ Commands:
   unblock     remove block of A by B
   link        link task A relates to task B
   remember    store a deduped memory
-  recall      FTS5 search over memories
+  recall      FTS5 search over memories (--limit, --kind, --tag, --all, --global)
   search      search tasks and memories
-  status      task counts + active tasks (--agents groups by owner)
+  status      task counts, active tasks, recent completions (--agents groups by owner)
   export      write .bossman/export/{issues,memories}.jsonl
   import      import JSONL exports and/or markdown docs
+
+Flag notes:
+  start    --lease 30m --agent <id> --force (take over an unexpired lease from a dead agent)
+  release  --agent <id>
+  recall   --limit N --kind k --tag t --all --global; omit the query (or pass "") for list mode
+
+Examples:
+  bossman prime --json
+  bossman ready --json
+  bossman start <id> --agent worker-1
+  bossman start <id> --force --agent replacement
+  bossman recall "auth timeout" --limit 10 --json
+  bossman recall --all --limit 50 --json
+  bossman status --agents
+  bossman list --status done --json
 
 All commands accept --json.
 `)
@@ -430,6 +449,9 @@ func (a *app) cmdPrime(args []string) error {
 	if a.json {
 		return a.printJSON(res)
 	}
+	fmt.Printf("Counts: open=%d in_progress=%d blocked=%d done=%d failed=%d cancelled=%d\n",
+		res.Counts["open"], res.Counts["in_progress"], res.Counts["blocked"],
+		res.Counts["done"], res.Counts["failed"], res.Counts["cancelled"])
 	fmt.Printf("Active tasks (%d)\n", len(res.ActiveTasks))
 	printTaskLines(res.ActiveTasks)
 	fmt.Printf("Ready tasks (%d)\n", len(res.ReadyTasks))
@@ -626,6 +648,7 @@ func (a *app) cmdStart(args []string) error {
 	fs := newFlagSet("start")
 	leaseStr := fs.String("lease", "30m", "lease duration (e.g. 30m)")
 	agent := fs.String("agent", envAgent(), "agent id")
+	force := fs.Bool("force", false, "take over an unexpired lease from another agent")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -642,12 +665,15 @@ func (a *app) cmdStart(args []string) error {
 		return err
 	}
 	defer conn.Close()
-	sc, err := db.StartTask(context.Background(), conn, pos[0], resolveAgent(*agent), lease)
+	sc, err := db.StartTask(context.Background(), conn, pos[0], resolveAgent(*agent), lease, *force)
 	if err != nil {
 		return err
 	}
 	if a.json {
 		return a.printJSON(sc)
+	}
+	if sc.TookOverFrom != "" {
+		fmt.Printf("took over %s from %s\n", sc.Task.ID, sc.TookOverFrom)
 	}
 	printTaskDetail(*sc.Task)
 	if len(sc.ParentChain) > 0 {
@@ -668,6 +694,32 @@ func (a *app) cmdStart(args []string) error {
 			fmt.Printf("  %s [%s]%s %s\n", m.ID, m.Kind, sourceSuffix(m.Source), singleLine(m.Snippet))
 		}
 	}
+	return nil
+}
+
+func (a *app) cmdRelease(args []string) error {
+	fs := newFlagSet("release")
+	agent := fs.String("agent", envAgent(), "agent id")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return errors.New("release requires a task id")
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	task, err := db.ReleaseTask(context.Background(), conn, pos[0], resolveAgent(*agent))
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(task)
+	}
+	fmt.Printf("released %s (%s)\n", task.ID, task.Status)
 	return nil
 }
 
@@ -857,27 +909,28 @@ func (a *app) cmdRemember(args []string) error {
 
 func (a *app) cmdRecall(args []string) error {
 	fs := newFlagSet("recall")
-	limit := fs.Int("limit", 5, "max results")
+	limit := fs.Int("limit", 0, "max results (default 5; 50 in list mode)")
 	kind := fs.String("kind", "", "filter by memory kind")
 	tag := fs.String("tag", "", "filter by tag")
 	global := fs.Bool("global", false, "use global memory database")
+	all := fs.Bool("all", false, "list non-superseded memories (no query needed)")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
-	if len(pos) == 0 {
-		return errors.New("recall requires a query")
-	}
+	query := strings.Join(pos, " ")
+	listMode := *all || strings.TrimSpace(query) == ""
 	conn, _, err := openStore(*global)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 	results, err := db.Recall(context.Background(), conn, db.RecallOpts{
-		Query: strings.Join(pos, " "),
+		Query: query,
 		Limit: *limit,
 		Kind:  *kind,
 		Tag:   *tag,
+		All:   *all,
 	})
 	if err != nil {
 		return err
@@ -890,7 +943,11 @@ func (a *app) cmdRecall(args []string) error {
 		return nil
 	}
 	for _, r := range results {
-		fmt.Printf("%s [%s]%s %s\n", r.ID, r.Kind, sourceSuffix(r.Source), singleLine(r.Snippet))
+		if listMode {
+			fmt.Printf("%s [%s]%s %s\n", r.ID, r.Kind, sourceSuffix(r.Source), r.Snippet)
+		} else {
+			fmt.Printf("%s [%s]%s %s\n", r.ID, r.Kind, sourceSuffix(r.Source), singleLine(r.Snippet))
+		}
 	}
 	return nil
 }
@@ -929,7 +986,7 @@ func (a *app) cmdSearch(args []string) error {
 
 func (a *app) cmdStatus(args []string) error {
 	fs := newFlagSet("status")
-	agents := fs.Bool("agents", false, "group active tasks by owner")
+	agents := fs.Bool("agents", false, "group active and recently completed tasks by owner")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
@@ -957,15 +1014,50 @@ func (a *app) cmdStatus(args []string) error {
 		}
 		fmt.Println(line)
 	}
+	fmt.Printf("Recent completed (%d)\n", len(res.RecentDone))
+	for _, r := range res.RecentDone {
+		line := fmt.Sprintf("  %s [%s] %s owner=%s closed=%s",
+			r.ID, r.Status, r.Title, r.Owner, leaseStr(r.ClosedAt))
+		if r.Result != "" {
+			line += fmt.Sprintf(" result=%q", singleLine(r.Result))
+		}
+		fmt.Println(line)
+	}
 	if *agents && len(res.Agents) > 0 {
 		fmt.Println("Agents:")
-		for owner, entries := range res.Agents {
-			fmt.Printf("  %s (%d): ", owner, len(entries))
-			ids := make([]string, len(entries))
-			for i, e := range entries {
-				ids[i] = e.ID
+		owners := make([]string, 0, len(res.Agents))
+		for owner := range res.Agents {
+			owners = append(owners, owner)
+		}
+		sort.Strings(owners)
+		recentTitle := make(map[string]string, len(res.RecentDone))
+		for _, r := range res.RecentDone {
+			recentTitle[r.ID] = r.Title
+		}
+		for _, owner := range owners {
+			sum := res.Agents[owner]
+			activeIDs := strings.Join(sum.ActiveTaskIDs, ", ")
+			if activeIDs == "" {
+				activeIDs = "-"
 			}
-			fmt.Println(strings.Join(ids, ", "))
+			doneItems := make([]string, 0, len(sum.RecentDoneTaskIDs))
+			for _, id := range sum.RecentDoneTaskIDs {
+				if title := singleLine(recentTitle[id]); title != "" {
+					doneItems = append(doneItems, id+" "+title)
+				} else {
+					doneItems = append(doneItems, id)
+				}
+			}
+			doneList := strings.Join(doneItems, ", ")
+			if doneList == "" {
+				doneList = "-"
+			}
+			displayOwner := owner
+			if displayOwner == "" {
+				displayOwner = "(unassigned)"
+			}
+			fmt.Printf("  %s: %d active (%s), %d done (%s)\n",
+				displayOwner, sum.ActiveCount, activeIDs, sum.RecentDoneCount, doneList)
 		}
 	}
 	return nil
