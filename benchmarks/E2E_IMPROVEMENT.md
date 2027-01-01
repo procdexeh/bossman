@@ -91,12 +91,12 @@ reassign the `orig` DB. That first crash batch was discarded and rerun cleanly w
 unrelated private directories (results above). Leftover benchmark helper binaries and scratch
 DB files in `/tmp` were also cleaned up so they cannot leak into future runs.
 
-Sprint logs were checked programmatically: there were **zero invocations of the other build's
-binary** (`bin-orig/bossman` or `bin-latest/bossman` cross-path calls) and zero `skill-` cross-path
-reads in any sprint worker log. Two `latest` worker logs contain a parent `ls` listing that
-showed the sibling folder *names* `bin-orig`/`bin-latest`, with no interaction with them.
-Sprint sandboxes each used their own matching `bossman` binary via prepended `PATH` and seeded
-their own DB schema.
+Sprint worker tool commands were checked programmatically: **zero commands executed the
+other build's binary path**. Bare `bossman` calls resolve through each worker's prepended
+`PATH` to its own build's binary. Two `latest` workers ran `find` over the parent temp dir
+and saw the sibling paths listed as text (`bin-orig/bossman`, `skill-orig/SKILL.md`), with no
+evidence of reading or executing them. Sprint sandboxes seeded their own DB schema with
+their matching binary.
 
 ## 4. Takeaways for bossman efficiency and observability
 
