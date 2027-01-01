@@ -1,24 +1,72 @@
 # Bossman
 
-Project-local SQLite issue tracker + knowledge index for coding agents.
+Bossman is a project-local SQLite issue tracker and FTS5 knowledge/memory index for
+coding agents. SQLite is the source of truth: agents coordinate tasks, leases, notes,
+and learnings through a small CLI instead of racing on markdown files. It is CLI-first
+with an optional bundled skill that tells agents when to use it; an MCP bridge and
+web UI are deferred (see [docs/pivot-plan.md](docs/pivot-plan.md), Phase 5).
 
-Status: pre-pivot scaffolding. The schema v2, CLI, and skill described in
-[docs/pivot-plan.md](docs/pivot-plan.md) are not built yet. No `bossman` commands exist yet.
+## Storage
 
-Existing internals retained for the pivot:
+- Working DB: `<repo>/.bossman/bossman.db`, gitignored via `.bossman/*.db*`. Resolved
+  from the git common dir (`git rev-parse --git-common-dir`), so parallel worktrees
+  share one ledger.
+- Override: `BOSSMAN_DB`.
+- Global memories: `~/.bossman/global.db` (`--global` on `remember`, `recall`, `search`).
+- Never commit the SQLite DB. `bossman export` writes committable
+  `.bossman/export/{issues,memories}.jsonl`; `bossman import` reads them back along
+  with existing markdown files.
 
-- `internal/db` - SQLite task layer (schema v1)
-- `internal/tools` - task/blocker tool registry
-- `internal/mcp` - hand-rolled stdio MCP server targeting spec `2025-03-26` (rewrite in phase 5)
-
-Storage target: `<repo>/.bossman/bossman.db` (gitignored, shared across worktrees),
-`BOSSMAN_DB` override, and `~/.bossman/global.db` for `--global` memories.
-
-See [docs/architecture.md](docs/architecture.md) for current internals.
+See [docs/architecture.md](docs/architecture.md) for internals and
+[docs/integrations.md](docs/integrations.md) for skill, hook, and subagent patterns.
 
 ## Build
 
 ```sh
-go build ./...
-go test ./...
+go build -o bossman ./cmd/bossman
+# or
+go install ./cmd/bossman
 ```
+
+## Commands
+
+Every command supports `--json`; `remember`, `recall`, and `search` support `--global`.
+
+| Command | Purpose |
+|---|---|
+| `init` | Create `.bossman/`, gitignore entry, install skill and session-start script |
+| `prime [--max-tokens N] [--agent id]` | One-call session start: active task, inbox, recent learnings, hint |
+| `add "title" [--body --parent --blocked-by --kind --label --priority]` | Create a task |
+| `list [--status --label --mine]` | List tasks |
+| `show <id>` | Show one task and its context |
+| `ready` | Open, unblocked tasks, ordered |
+| `next [--agent]` | Best next task (ready, then mine) |
+| `start <id> [--lease 30m] [--agent]` | Atomic claim; prints context |
+| `note <id> "text"` | Append a progress note |
+| `done <id> [--result ...] [--learn ...]` | Close a task; `--learn` writes a memory |
+| `fail <id> [--reason ...]` | Mark a task failed |
+| `block <a> <b>` | `a` is blocked by `b` |
+| `unblock <a> <b>` | Remove a `blocks` edge |
+| `link <a> <b>` | Relate two tasks |
+| `remember "text" [--kind --tag --source --global --supersedes]` | Store a memory (deduped by content hash) |
+| `recall "query" [--limit --kind --tag --global]` | FTS5 snippet search over memories |
+| `search "query" [--limit --global]` | FTS5 search over tasks and memories |
+| `status [--agents]` | In-progress work and stale leases |
+| `export` | Write `.bossman/export/{issues,memories}.jsonl` |
+| `import [paths...]` | Ingest JSONL and markdown files (content-hash deduped) |
+
+## Quickstart
+
+```sh
+bossman init
+bossman add "Fix session expiry on refresh" --kind ticket --label auth
+bossman next
+bossman start bm_abc123 --lease 30m
+bossman note bm_abc123 "Reproduced; refresh token reused after rotation"
+bossman done bm_abc123 --result "Fixed rotation race" --learn "Refresh tokens are single-use; detect reuse"
+bossman remember "Auth sessions live in cookies; tokens are single-use" --kind fact --tag auth
+bossman recall "auth token rotation"
+```
+
+Not in the MVP: the MCP server and HTTP dashboard are intentionally deferred; see
+[docs/pivot-plan.md](docs/pivot-plan.md) Phase 5.

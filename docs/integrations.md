@@ -1,0 +1,80 @@
+# Integrations
+
+Practical patterns for using bossman with existing agent skills and workflows.
+All commands support `--json` for machine-readable output.
+
+## Matt Pocock-style tracker skills
+
+Popular tracker skills assume "the repo's issue tracker" and separate markdown for
+glossary/ADRs. Map them to bossman as follows:
+
+| Skill intent | Bossman command |
+|---|---|
+| Create a ticket / spec | `bossman add "<title>" --kind ticket` or `--kind spec --body ...` |
+| List ready issues | `bossman ready --json` |
+| Show an issue | `bossman show <id>` |
+| Close an issue | `bossman done <id> --result "..." [--learn "..."]` |
+| Capture a glossary term | `bossman remember "..." --kind glossary --source GLOSSARY.md` |
+| Capture an ADR / decision | `bossman remember "..." --kind adr --source docs/adr/...` or `--kind decision` |
+
+`GLOSSARY.md`, `docs/adr/`, and specs remain human-readable views. `bossman import`
+ingests existing markdown once; content hashes skip unchanged entries on later runs.
+`bossman export` produces `.bossman/export/{issues,memories}.jsonl` when a committed
+artifact is wanted.
+
+## Superpowers / parallel subagent coordination
+
+Use bossman as the shared board so parallel subagents and worktrees do not overwrite
+handoff or status markdown:
+
+1. The dispatcher creates tasks and orders them with `block` edges
+   (`bossman add ...`; `bossman block <a> <b>` means `a` is blocked by `b`).
+2. Give each subagent an identity: `BOSSMAN_AGENT=<role>` in the environment (or pass
+   `--agent <role>` explicitly).
+3. Each subagent runs `bossman next --json` and then `bossman start <id> --agent <role>`.
+   If the claim fails (already leased or blocked), it aborts cleanly instead of
+   working on a taken task.
+4. During work it records progress and heartbeats with `bossman note <id> "..."`.
+5. On completion: `bossman done <id> --result "..." --learn "..."`, which also stores
+   a learning memory.
+
+The orchestrator polls `bossman status --agents --json` for active owners and stale
+leases rather than reading handoff markdown from a temp directory.
+
+## SessionStart hook
+
+`bossman init` generates `.bossman/session-start.sh`:
+
+```sh
+#!/bin/sh
+exec bossman prime --json
+```
+
+Register it in Claude Code's `.claude/settings.json` (the empty matcher is optional):
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bossman prime --json"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Add one pointer line to `AGENTS.md`:
+
+```md
+Track work and project knowledge with `bossman`; run `bossman prime` at session start.
+```
+
+`bossman prime` replaces ad hoc handoff files: it returns the active task, inbox,
+recent learnings, and a next-step hint in one token-bounded call.

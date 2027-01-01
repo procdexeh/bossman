@@ -1,11 +1,1107 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jmoiron/sqlx"
+	"procdexeh/bossman/internal/db"
+	"procdexeh/bossman/internal/skill"
 )
 
+const agentsLine = "Track work and project knowledge with `bossman`; run `bossman prime` at session start."
+
+const sessionStartScript = "#!/bin/sh\nexec bossman prime --json\n"
+
+type app struct {
+	json bool
+}
+
 func main() {
-	fmt.Fprintln(os.Stderr, "bossman: no commands implemented yet; see docs/pivot-plan.md")
-	os.Exit(1)
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintf(os.Stderr, "bossman: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(argv []string) error {
+	args, jsonMode := stripJSONFlag(argv)
+	a := &app{json: jsonMode}
+	if len(args) == 0 {
+		printUsage(os.Stderr)
+		return errors.New("missing command")
+	}
+	cmd := args[0]
+	rest := args[1:]
+	switch cmd {
+	case "init":
+		return a.cmdInit(rest)
+	case "prime":
+		return a.cmdPrime(rest)
+	case "add":
+		return a.cmdAdd(rest)
+	case "list":
+		return a.cmdList(rest)
+	case "show":
+		return a.cmdShow(rest)
+	case "ready":
+		return a.cmdReady(rest)
+	case "next":
+		return a.cmdNext(rest)
+	case "start":
+		return a.cmdStart(rest)
+	case "note":
+		return a.cmdNote(rest)
+	case "done":
+		return a.cmdDone(rest)
+	case "fail":
+		return a.cmdFail(rest)
+	case "block":
+		return a.cmdBlock(rest)
+	case "unblock":
+		return a.cmdUnblock(rest)
+	case "link":
+		return a.cmdLink(rest)
+	case "remember":
+		return a.cmdRemember(rest)
+	case "recall":
+		return a.cmdRecall(rest)
+	case "search":
+		return a.cmdSearch(rest)
+	case "status":
+		return a.cmdStatus(rest)
+	case "export":
+		return a.cmdExport(rest)
+	case "import":
+		return a.cmdImport(rest)
+	case "help", "-h", "--help":
+		printUsage(os.Stdout)
+		return nil
+	default:
+		printUsage(os.Stderr)
+		return fmt.Errorf("unknown command %q", cmd)
+	}
+}
+
+func printUsage(w io.Writer) {
+	fmt.Fprint(w, `Usage: bossman <command> [flags] [args]
+
+Commands:
+  init        create .bossman/, database, skill install, AGENTS.md pointer
+  prime       one-call session start (active tasks, ready tasks, memories, hint)
+  add         create a task
+  list        list tasks
+  show        show a task with blockers, children, and recent events
+  ready       list unblocked open tasks
+  next        best next task (own active task, else first ready)
+  start       atomically claim a task and print context
+  note        add a progress note (extends lease while in_progress)
+  done        mark a task done (optional --result, --learn)
+  fail        mark a task failed (--reason)
+  block       block task A by task B
+  unblock     remove block of A by B
+  link        link task A relates to task B
+  remember    store a deduped memory
+  recall      FTS5 search over memories
+  search      search tasks and memories
+  status      task counts + active tasks (--agents groups by owner)
+  export      write .bossman/export/{issues,memories}.jsonl
+  import      import JSONL exports and/or markdown docs
+
+All commands accept --json.
+`)
+}
+
+func stripJSONFlag(args []string) ([]string, bool) {
+	out := make([]string, 0, len(args))
+	jsonMode := false
+	afterTerminator := false
+	for _, a := range args {
+		if afterTerminator {
+			out = append(out, a)
+			continue
+		}
+		if a == "--" {
+			afterTerminator = true
+			out = append(out, a)
+			continue
+		}
+		if a == "--json" || a == "-json" {
+			jsonMode = true
+			continue
+		}
+		out = append(out, a)
+	}
+	return out, jsonMode
+}
+
+// listFlag supports repeatable and comma-separated flag values.
+type listFlag []string
+
+func (l *listFlag) String() string { return strings.Join(*l, ",") }
+func (l *listFlag) Set(v string) error {
+	for _, part := range strings.Split(v, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			*l = append(*l, part)
+		}
+	}
+	return nil
+}
+
+// parseArgs parses flags registered on fs while allowing flags to appear
+// anywhere among positional arguments (stdlib flag stops at the first
+// positional, so we reorder).
+func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	var flagArgs, pos []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			pos = append(pos, args[i+1:]...)
+			break
+		}
+		if len(a) > 1 && a[0] == '-' && a != "-" {
+			name := strings.TrimLeft(a, "-")
+			if idx := strings.IndexByte(name, '='); idx >= 0 {
+				key := name[:idx]
+				if fs.Lookup(key) == nil {
+					return nil, fmt.Errorf("flag provided but not defined: %s", a)
+				}
+				flagArgs = append(flagArgs, a)
+				continue
+			}
+			f := fs.Lookup(name)
+			if f == nil {
+				return nil, fmt.Errorf("flag provided but not defined: %s", a)
+			}
+			if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && bf.IsBoolFlag() {
+				flagArgs = append(flagArgs, a)
+				continue
+			}
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("flag needs an argument: %s", a)
+			}
+			flagArgs = append(flagArgs, a, args[i+1])
+			i++
+			continue
+		}
+		pos = append(pos, a)
+	}
+	// Parse only the extracted flag arguments so positional values after
+	// `--` (including values that look like flags) are never reinterpreted.
+	if err := fs.Parse(flagArgs); err != nil {
+		return nil, err
+	}
+	return pos, nil
+}
+
+func newFlagSet(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	return fs
+}
+
+func envAgent() string { return strings.TrimSpace(os.Getenv("BOSSMAN_AGENT")) }
+
+func resolveAgent(flagVal string) string {
+	if v := strings.TrimSpace(flagVal); v != "" {
+		return v
+	}
+	if v := envAgent(); v != "" {
+		return v
+	}
+	return "default"
+}
+
+func (a *app) printJSON(v any) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
+func cwdOrDot() string {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "."
+	}
+	return cwd
+}
+
+// repoRoot returns the repo root derived from git's common dir so linked
+// worktrees share the same ledger. Falls back to cwd outside git.
+func repoRoot() string {
+	cwd := cwdOrDot()
+	out, err := exec.Command("git", "rev-parse", "--git-common-dir").Output()
+	if err != nil {
+		return cwd
+	}
+	common := strings.TrimSpace(string(out))
+	if common == "" {
+		return cwd
+	}
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(cwd, common)
+	}
+	abs, err := filepath.Abs(common)
+	if err != nil {
+		return cwd
+	}
+	return filepath.Dir(abs)
+}
+
+func projectDBPath() string {
+	if p := strings.TrimSpace(os.Getenv("BOSSMAN_DB")); p != "" {
+		return p
+	}
+	return filepath.Join(repoRoot(), ".bossman", "bossman.db")
+}
+
+func globalDBPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".bossman", "global.db"), nil
+}
+
+func openStore(global bool) (*sqlx.DB, string, error) {
+	var path string
+	var err error
+	if global {
+		path, err = globalDBPath()
+		if err != nil {
+			return nil, "", err
+		}
+	} else {
+		path = projectDBPath()
+	}
+	conn, err := db.Open(path)
+	if err != nil {
+		return nil, "", err
+	}
+	return conn, path, nil
+}
+
+func exportBaseDir() string {
+	cwd := cwdOrDot()
+	if strings.TrimSpace(os.Getenv("BOSSMAN_DB")) != "" {
+		return cwd
+	}
+	return repoRoot()
+}
+
+// defaultImportPaths resolves default import sources (export JSONL, glossary,
+// ADRs, plan) from the same base directory export writes to.
+func defaultImportPaths() []string {
+	return db.DefaultImportPathsFor(exportBaseDir())
+}
+
+func ensureLine(path, line string) (bool, error) {
+	data, err := os.ReadFile(path)
+	existed := err == nil
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	content := string(data)
+	for _, l := range strings.Split(content, "\n") {
+		if strings.TrimSpace(l) == strings.TrimSpace(line) {
+			return false, nil
+		}
+	}
+	if existed && len(content) > 0 && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	content += line + "\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (a *app) cmdInit(args []string) error {
+	fs := newFlagSet("init")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	projectDir := repoRoot()
+	cwd := cwdOrDot()
+	bmDir := filepath.Join(projectDir, ".bossman")
+	if err := os.MkdirAll(bmDir, 0o755); err != nil {
+		return err
+	}
+
+	dbPath := projectDBPath()
+	conn, err := db.Open(dbPath)
+	if err != nil {
+		return err
+	}
+	_ = conn.Close()
+
+	gitignorePath := filepath.Join(projectDir, ".gitignore")
+	gitignoreUpdated, err := ensureLine(gitignorePath, ".bossman/*.db*")
+	if err != nil {
+		return err
+	}
+
+	skillPaths := []string{
+		filepath.Join(projectDir, ".agents", "skills", "bossman", "SKILL.md"),
+		filepath.Join(projectDir, ".claude", "skills", "bossman", "SKILL.md"),
+	}
+	for _, p := range skillPaths {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, []byte(skill.Content), 0o644); err != nil {
+			return err
+		}
+	}
+
+	agentsPath := filepath.Join(cwd, "AGENTS.md")
+	agentsUpdated, err := ensureLine(agentsPath, agentsLine)
+	if err != nil {
+		return err
+	}
+
+	scriptPath := filepath.Join(bmDir, "session-start.sh")
+	if err := os.WriteFile(scriptPath, []byte(sessionStartScript), 0o755); err != nil {
+		return err
+	}
+	if err := os.Chmod(scriptPath, 0o755); err != nil {
+		return err
+	}
+
+	result := map[string]any{
+		"project_dir":          projectDir,
+		"db_path":              dbPath,
+		"gitignore":            gitignorePath,
+		"gitignore_updated":    gitignoreUpdated,
+		"skill_paths":          skillPaths,
+		"agents_md":            agentsPath,
+		"agents_md_updated":    agentsUpdated,
+		"session_start_script": scriptPath,
+		"session_start_hook":   "SessionStart: " + scriptPath,
+	}
+	if a.json {
+		return a.printJSON(result)
+	}
+	fmt.Printf("Initialized bossman in %s\n", projectDir)
+	fmt.Printf("  database: %s\n", dbPath)
+	fmt.Printf("  skills: %s\n", strings.Join(skillPaths, ", "))
+	if agentsUpdated {
+		fmt.Printf("  AGENTS.md: added pointer line (%s)\n", agentsPath)
+	} else {
+		fmt.Printf("  AGENTS.md: pointer already present (%s)\n", agentsPath)
+	}
+	if gitignoreUpdated {
+		fmt.Printf("  .gitignore: added .bossman/*.db*\n")
+	} else {
+		fmt.Printf("  .gitignore: already ignores .bossman/*.db*\n")
+	}
+	fmt.Printf("  SessionStart hook template: %s\n", scriptPath)
+	return nil
+}
+
+func (a *app) cmdPrime(args []string) error {
+	fs := newFlagSet("prime")
+	maxTokens := fs.Int("max-tokens", 2000, "approximate token budget for recent memories")
+	agent := fs.String("agent", envAgent(), "agent id")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	res, err := db.Prime(context.Background(), conn, *maxTokens, resolveAgent(*agent))
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(res)
+	}
+	fmt.Printf("Active tasks (%d)\n", len(res.ActiveTasks))
+	printTaskLines(res.ActiveTasks)
+	fmt.Printf("Ready tasks (%d)\n", len(res.ReadyTasks))
+	printTaskLines(res.ReadyTasks)
+	fmt.Printf("Recent memories (%d)\n", len(res.RecentMemories))
+	for _, m := range res.RecentMemories {
+		fmt.Printf("  %s [%s] %s\n", m.ID, m.Kind, firstLine(m.Content))
+	}
+	fmt.Printf("Hint: %s\n", res.Hint)
+	return nil
+}
+
+func (a *app) cmdAdd(args []string) error {
+	fs := newFlagSet("add")
+	body := fs.String("body", "", "task body (markdown)")
+	kind := fs.String("kind", "issue", "issue|spec|map|ticket|milestone")
+	parent := fs.String("parent", "", "parent task id")
+	priority := fs.Int("priority", 3, "1..5 (1 highest)")
+	var blockedBy, labels listFlag
+	fs.Var(&blockedBy, "blocked-by", "blocker task id (repeatable or comma-separated)")
+	fs.Var(&labels, "label", "label (repeatable or comma-separated)")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return errors.New("add requires a title")
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	task, err := db.AddTask(context.Background(), conn, db.AddTaskInput{
+		Title:     strings.Join(pos, " "),
+		Body:      *body,
+		Kind:      *kind,
+		ParentID:  *parent,
+		BlockedBy: blockedBy,
+		Labels:    labels,
+		Priority:  *priority,
+	})
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(task)
+	}
+	fmt.Printf("added %s [%s] P%d %s\n", task.ID, task.Kind, task.Priority, task.Title)
+	return nil
+}
+
+func (a *app) cmdList(args []string) error {
+	fs := newFlagSet("list")
+	status := fs.String("status", "", "filter by status")
+	label := fs.String("label", "", "filter by label")
+	mine := fs.Bool("mine", false, "only tasks owned by agent")
+	agent := fs.String("agent", envAgent(), "agent id")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	opts := db.ListOpts{Status: *status, Label: *label}
+	if *mine {
+		opts.Owner = resolveAgent(*agent)
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	tasks, err := db.ListTasks(context.Background(), conn, opts)
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(tasks)
+	}
+	printTaskLines(tasks)
+	return nil
+}
+
+type showResult struct {
+	Task     *db.Task   `json:"task"`
+	Blockers []db.Task  `json:"blockers"`
+	Children []db.Task  `json:"children"`
+	Events   []db.Event `json:"events"`
+}
+
+func (a *app) cmdShow(args []string) error {
+	fs := newFlagSet("show")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return errors.New("show requires a task id")
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	ctx := context.Background()
+	task, err := db.GetTask(ctx, conn, pos[0])
+	if err != nil {
+		return err
+	}
+	blockers, err := db.OpenBlockers(ctx, conn, task.ID)
+	if err != nil {
+		return err
+	}
+	children, err := db.Children(ctx, conn, task.ID)
+	if err != nil {
+		return err
+	}
+	events, err := db.RecentEvents(ctx, conn, task.ID, 10)
+	if err != nil {
+		return err
+	}
+	res := showResult{Task: task, Blockers: blockers, Children: children, Events: events}
+	if a.json {
+		return a.printJSON(res)
+	}
+	printTaskDetail(*task)
+	if len(blockers) > 0 {
+		fmt.Println("Blocked by:")
+		printTaskLines(blockers)
+	}
+	if len(children) > 0 {
+		fmt.Println("Children:")
+		printTaskLines(children)
+	}
+	if len(events) > 0 {
+		fmt.Println("Events:")
+		for _, ev := range events {
+			fmt.Printf("  %s %-9s %s %s\n", ev.CreatedAt, ev.Kind, ev.Agent, firstLine(ev.Payload))
+		}
+	}
+	return nil
+}
+
+func (a *app) cmdReady(args []string) error {
+	fs := newFlagSet("ready")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	tasks, err := db.Ready(context.Background(), conn, 0)
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(tasks)
+	}
+	if len(tasks) == 0 {
+		fmt.Println("no ready tasks")
+		return nil
+	}
+	printTaskLines(tasks)
+	return nil
+}
+
+func (a *app) cmdNext(args []string) error {
+	fs := newFlagSet("next")
+	agent := fs.String("agent", envAgent(), "agent id")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	task, err := db.Next(context.Background(), conn, resolveAgent(*agent))
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(task)
+	}
+	if task == nil {
+		fmt.Println("no task available")
+		return nil
+	}
+	printTaskDetail(*task)
+	return nil
+}
+
+func (a *app) cmdStart(args []string) error {
+	fs := newFlagSet("start")
+	leaseStr := fs.String("lease", "30m", "lease duration (e.g. 30m)")
+	agent := fs.String("agent", envAgent(), "agent id")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return errors.New("start requires a task id")
+	}
+	lease, err := time.ParseDuration(*leaseStr)
+	if err != nil {
+		return fmt.Errorf("invalid --lease duration %q: %w", *leaseStr, err)
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	sc, err := db.StartTask(context.Background(), conn, pos[0], resolveAgent(*agent), lease)
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(sc)
+	}
+	printTaskDetail(*sc.Task)
+	if len(sc.ParentChain) > 0 {
+		fmt.Println("Parent chain:")
+		printTaskLines(sc.ParentChain)
+	}
+	if len(sc.Blockers) > 0 {
+		fmt.Println("Open blockers:")
+		printTaskLines(sc.Blockers)
+	}
+	if len(sc.Siblings) > 0 {
+		fmt.Println("Siblings:")
+		printTaskLines(sc.Siblings)
+	}
+	if len(sc.Memories) > 0 {
+		fmt.Println("Related memories:")
+		for _, m := range sc.Memories {
+			fmt.Printf("  %s [%s]%s %s\n", m.ID, m.Kind, sourceSuffix(m.Source), singleLine(m.Snippet))
+		}
+	}
+	return nil
+}
+
+func (a *app) cmdNote(args []string) error {
+	fs := newFlagSet("note")
+	agent := fs.String("agent", envAgent(), "agent id")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) < 2 {
+		return errors.New(`note requires <id> and "text"`)
+	}
+	text := strings.Join(pos[1:], " ")
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	task, ev, err := db.AddNote(context.Background(), conn, pos[0], text, resolveAgent(*agent))
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(map[string]any{"task": task, "event": ev})
+	}
+	fmt.Printf("noted %s: %s\n", task.ID, singleLine(text))
+	return nil
+}
+
+func (a *app) cmdDone(args []string) error {
+	fs := newFlagSet("done")
+	result := fs.String("result", "", "result summary")
+	learn := fs.String("learn", "", "durable learning to remember")
+	agent := fs.String("agent", envAgent(), "agent id")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return errors.New("done requires a task id")
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	task, learned, err := db.DoneTask(context.Background(), conn, pos[0], *result, *learn, resolveAgent(*agent))
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(task)
+	}
+	if task.Result != "" {
+		fmt.Printf("done %s: %s\n", task.ID, singleLine(task.Result))
+	} else {
+		fmt.Printf("done %s\n", task.ID)
+	}
+	if learned != nil {
+		if learned.Created {
+			fmt.Printf("learned %s (new learning memory)\n", learned.ID)
+		} else {
+			fmt.Printf("learned %s (existing learning memory)\n", learned.ID)
+		}
+	}
+	return nil
+}
+
+func (a *app) cmdFail(args []string) error {
+	fs := newFlagSet("fail")
+	reason := fs.String("reason", "", "failure reason")
+	agent := fs.String("agent", envAgent(), "agent id")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return errors.New("fail requires a task id")
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	task, err := db.FailTask(context.Background(), conn, pos[0], *reason, resolveAgent(*agent))
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(task)
+	}
+	fmt.Printf("failed %s: %s\n", task.ID, singleLine(*reason))
+	return nil
+}
+
+func (a *app) cmdBlock(args []string) error   { return a.cmdEdge(args, "block") }
+func (a *app) cmdUnblock(args []string) error { return a.cmdEdge(args, "unblock") }
+func (a *app) cmdLink(args []string) error    { return a.cmdEdge(args, "link") }
+
+func (a *app) cmdEdge(args []string, action string) error {
+	fs := newFlagSet(action)
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 2 {
+		return fmt.Errorf("%s requires two task ids", action)
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	ctx := context.Background()
+	var edge *db.Edge
+	switch action {
+	case "block":
+		edge, err = db.Block(ctx, conn, pos[0], pos[1])
+	case "unblock":
+		edge, err = db.Unblock(ctx, conn, pos[0], pos[1])
+	case "link":
+		edge, err = db.Link(ctx, conn, pos[0], pos[1])
+	}
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(edge)
+	}
+	switch action {
+	case "block":
+		fmt.Printf("%s is now blocked by %s\n", edge.ToID, edge.FromID)
+	case "unblock":
+		fmt.Printf("%s is no longer blocked by %s\n", edge.ToID, edge.FromID)
+	case "link":
+		fmt.Printf("linked %s -> %s (relates)\n", edge.FromID, edge.ToID)
+	}
+	return nil
+}
+
+func (a *app) cmdRemember(args []string) error {
+	fs := newFlagSet("remember")
+	kind := fs.String("kind", "fact", "fact|decision|learning|glossary|adr|handoff")
+	source := fs.String("source", "", "source path or task id")
+	supersedes := fs.String("supersedes", "", "memory id to mark superseded")
+	global := fs.Bool("global", false, "use global memory database")
+	var tags listFlag
+	fs.Var(&tags, "tag", "tag (repeatable or comma-separated)")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return errors.New("remember requires content")
+	}
+	scope := "project"
+	if *global {
+		scope = "global"
+	}
+	conn, _, err := openStore(*global)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	mem, err := db.Remember(context.Background(), conn, db.RememberInput{
+		Content:    strings.Join(pos, " "),
+		Kind:       *kind,
+		Scope:      scope,
+		Source:     *source,
+		Tags:       tags,
+		Supersedes: *supersedes,
+	})
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(mem)
+	}
+	if mem.Created {
+		fmt.Printf("remembered %s [%s]\n", mem.ID, mem.Kind)
+	} else {
+		fmt.Printf("memory already exists: %s [%s]\n", mem.ID, mem.Kind)
+	}
+	return nil
+}
+
+func (a *app) cmdRecall(args []string) error {
+	fs := newFlagSet("recall")
+	limit := fs.Int("limit", 5, "max results")
+	kind := fs.String("kind", "", "filter by memory kind")
+	tag := fs.String("tag", "", "filter by tag")
+	global := fs.Bool("global", false, "use global memory database")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return errors.New("recall requires a query")
+	}
+	conn, _, err := openStore(*global)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	results, err := db.Recall(context.Background(), conn, db.RecallOpts{
+		Query: strings.Join(pos, " "),
+		Limit: *limit,
+		Kind:  *kind,
+		Tag:   *tag,
+	})
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(results)
+	}
+	if len(results) == 0 {
+		fmt.Println("no matching memories")
+		return nil
+	}
+	for _, r := range results {
+		fmt.Printf("%s [%s]%s %s\n", r.ID, r.Kind, sourceSuffix(r.Source), singleLine(r.Snippet))
+	}
+	return nil
+}
+
+func (a *app) cmdSearch(args []string) error {
+	fs := newFlagSet("search")
+	limit := fs.Int("limit", 10, "max results per section")
+	global := fs.Bool("global", false, "use global memory database")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return errors.New("search requires a query")
+	}
+	conn, _, err := openStore(*global)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	res, err := db.Search(context.Background(), conn, strings.Join(pos, " "), *limit)
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(res)
+	}
+	fmt.Printf("Tasks (%d)\n", len(res.Tasks))
+	printTaskLines(res.Tasks)
+	fmt.Printf("Memories (%d)\n", len(res.Memories))
+	for _, r := range res.Memories {
+		fmt.Printf("  %s [%s]%s %s\n", r.ID, r.Kind, sourceSuffix(r.Source), singleLine(r.Snippet))
+	}
+	return nil
+}
+
+func (a *app) cmdStatus(args []string) error {
+	fs := newFlagSet("status")
+	agents := fs.Bool("agents", false, "group active tasks by owner")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	res, err := db.Status(context.Background(), conn, *agents)
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(res)
+	}
+	fmt.Printf("Counts: open=%d in_progress=%d blocked=%d done=%d failed=%d cancelled=%d\n",
+		res.Counts["open"], res.Counts["in_progress"], res.Counts["blocked"],
+		res.Counts["done"], res.Counts["failed"], res.Counts["cancelled"])
+	fmt.Printf("Active tasks (%d)\n", len(res.ActiveTasks))
+	for _, e := range res.ActiveTasks {
+		line := fmt.Sprintf("  %s P%d %s owner=%s lease=%s stale=%v",
+			e.ID, e.Priority, e.Title, e.Owner, leaseStr(e.LeaseUntil), e.LeaseStale)
+		if e.LastEvent != nil {
+			line += fmt.Sprintf(" last=%s %q", e.LastEvent.Kind, singleLine(e.LastEvent.Payload))
+		}
+		fmt.Println(line)
+	}
+	if *agents && len(res.Agents) > 0 {
+		fmt.Println("Agents:")
+		for owner, entries := range res.Agents {
+			fmt.Printf("  %s (%d): ", owner, len(entries))
+			ids := make([]string, len(entries))
+			for i, e := range entries {
+				ids[i] = e.ID
+			}
+			fmt.Println(strings.Join(ids, ", "))
+		}
+	}
+	return nil
+}
+
+func (a *app) cmdExport(args []string) error {
+	fs := newFlagSet("export")
+	if _, err := parseArgs(fs, args); err != nil {
+		return err
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	dir := filepath.Join(exportBaseDir(), ".bossman", "export")
+	res, err := db.Export(context.Background(), conn, dir)
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(res)
+	}
+	fmt.Printf("exported %d tasks, %d edges, %d events, %d memories\n", res.Tasks, res.Edges, res.Events, res.Memories)
+	fmt.Printf("  %s\n", res.IssuesPath)
+	fmt.Printf("  %s\n", res.MemoriesPath)
+	return nil
+}
+
+func (a *app) cmdImport(args []string) error {
+	fs := newFlagSet("import")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	var paths []string
+	if len(pos) == 0 {
+		paths = defaultImportPaths()
+		if paths == nil {
+			paths = []string{}
+		}
+	} else {
+		paths = pos
+	}
+	conn, _, err := openStore(false)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	res, err := db.Import(context.Background(), conn, paths)
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return a.printJSON(res)
+	}
+	if len(res.Files) == 0 {
+		fmt.Println("nothing to import")
+		return nil
+	}
+	fmt.Printf("imported from %d file(s): %d tasks, %d edges, %d events, %d memories (%d skipped)\n",
+		len(res.Files), res.Tasks, res.Edges, res.Events, res.Memories, res.Skipped)
+	for _, f := range res.Files {
+		fmt.Printf("  %s\n", f)
+	}
+	return nil
+}
+
+func printTaskLines(tasks []db.Task) {
+	if len(tasks) == 0 {
+		fmt.Println("  (none)")
+		return
+	}
+	for _, t := range tasks {
+		line := fmt.Sprintf("  %s [%s] P%d %s", t.ID, t.Status, t.Priority, t.Title)
+		if t.Owner != "" {
+			line += fmt.Sprintf(" owner=%s", t.Owner)
+		}
+		if t.LeaseStale {
+			line += " lease=STALE"
+		}
+		if len(t.Labels) > 0 {
+			line += fmt.Sprintf(" labels=%s", strings.Join(t.Labels, ","))
+		}
+		fmt.Println(line)
+	}
+}
+
+func printTaskDetail(t db.Task) {
+	fmt.Printf("%s [%s] %s P%d\n", t.ID, t.Status, t.Kind, t.Priority)
+	fmt.Printf("  title: %s\n", t.Title)
+	if t.Body != "" {
+		fmt.Printf("  body: %s\n", firstLine(t.Body))
+	}
+	if t.ParentID != nil && *t.ParentID != "" {
+		fmt.Printf("  parent: %s\n", *t.ParentID)
+	}
+	if len(t.Labels) > 0 {
+		fmt.Printf("  labels: %s\n", strings.Join(t.Labels, ", "))
+	}
+	if t.Owner != "" {
+		fmt.Printf("  owner: %s\n", t.Owner)
+	}
+	if t.LeaseUntil != nil && *t.LeaseUntil != "" {
+		fmt.Printf("  lease_until: %s stale=%v\n", *t.LeaseUntil, t.LeaseStale)
+	}
+	if t.Result != "" {
+		fmt.Printf("  result: %s\n", firstLine(t.Result))
+	}
+}
+
+func leaseStr(p *string) string {
+	if p == nil || *p == "" {
+		return "-"
+	}
+	return *p
+}
+
+func sourceSuffix(source string) string {
+	if source == "" {
+		return ""
+	}
+	return " (" + source + ")"
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	return s
+}
+
+func singleLine(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", " ")
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
+	return strings.TrimSpace(s)
 }

@@ -1,52 +1,98 @@
-# Bossman Architecture
+# Bossman Architecture (MVP)
 
-Bossman is a project-local SQLite issue tracker + knowledge index that coding agents
-read and write through a small CLI. See [pivot-plan.md](pivot-plan.md) for the product
-plan and phased implementation.
+Bossman is a single Go binary over project-local SQLite. It provides a CLI issue
+ledger and an FTS5 memory index for coding agents. SQLite is the source of truth;
+markdown is an optional export/view. See [pivot-plan.md](pivot-plan.md) for the
+product rationale and phases.
 
-## Current Status
+## Binary and CLI
 
-This repo is being trimmed toward the pivot. The old HTTP server and `.opencode` design
-docs are removed. The following internals are kept for reuse:
+- Entry point: `cmd/bossman/main.go`; it parses and dispatches subcommands.
+- Output: human-readable by default, `--json` on every command.
+- Commands: `init`, `prime`, `add`, `list`, `show`, `ready`, `next`, `start`, `note`,
+  `done`, `fail`, `block`, `unblock`, `link`, `remember`, `recall`, `search`,
+  `status`, `export`, `import`.
+- `init` creates `.bossman/`, ensures the gitignore entry, and installs the skill and
+  session-start script.
 
-| Component | Location | State |
-|---|---|---|
-| SQLite task layer (schema v1) | `internal/db/db.go` | Works: `tasks` + `task_blockers`, WAL, `SetMaxOpenConns(1)`, context-aware queries |
-| Tool registry | `internal/tools/*.go` | Works: 5 task tools + 3 blocker tools |
-| MCP server | `internal/mcp/*.go` | Works against MCP `2025-03-26`; protocol target rewrite is phase 5 |
-| Entry point | `cmd/bossman/main.go` | Stub: no commands implemented yet |
+## Storage and schema v2
 
-There is no CLI yet. The pivot plan defines the target commands (`init`, `prime`, `add`,
-`list`, `show`, `ready`, `next`, `start`, `note`, `done`, `fail`, `block`, `unblock`,
-`link`, `remember`, `recall`, `search`, `status`, `export`, `import`, `mcp`); none are
-implemented.
+`internal/db` owns a single SQLite database per project with WAL, `busy_timeout`,
+`foreign_keys=ON`, and a single writer (`SetMaxOpenConns(1)`).
 
-## Storage
+- `tasks`: id (`bm_` prefix), `kind` (`issue|spec|map|ticket|milestone`), `title`,
+  `body`, `status` (`open|in_progress|blocked|done|failed|cancelled`), `priority`,
+  `parent_id`, `labels`, `owner`, `branch`, `worktree`, `lease_until`, timestamps.
+- `edges`: `(from_id, to_id, kind)` where kinds include `blocks`, `child_of`,
+  `relates`, `duplicates`, `supersedes`. A `blocks` edge means `from_id` blocks
+  `to_id`.
+- `memories`: `id`, `scope` (`project|global`), `kind` (`fact|decision|learning|
+  glossary|adr|handoff`), `content`, `source`, `content_hash` (sha256, dedupes on
+  insert), `tags`, `superseded_by`, timestamps. A memory with `superseded_by` set is
+  hidden from recall and search.
+- `memories_fts`: standalone FTS5 table over memories with `content` and
+  `id UNINDEXED`.
+- `events`: append-only log `(id, task_id, agent, kind, payload, created_at)` for
+  `started`, `progress`, `note`, `heartbeat`, `done`, `failed`. Status changes are
+  recorded as events; leases and heartbeats live here and on `tasks.lease_until`.
 
-- Working DB: `<repo>/.bossman/bossman.db` (gitignored), shared across git worktrees via
-  the common git dir.
-- Global DB: `~/.bossman/global.db` for cross-project memories (`--global` only).
-- Override: `BOSSMAN_DB`.
-- Connection settings: WAL, `busy_timeout=5000`, `foreign_keys=ON`, `SetMaxOpenConns(1)`.
-- Exports: `.bossman/export/{issues,memories}.jsonl` (committable); never commit the
-  binary SQLite DB.
+## DB resolution
 
-Schema v2 (`tasks`, `edges`, `memories` + `memories_fts`, `events`) is specified in
-`docs/pivot-plan.md` section 4.2. The current `internal/db` still implements schema v1
-(`tasks` + `task_blockers`).
+1. `BOSSMAN_DB` env var, if set.
+2. Otherwise `<repo>/.bossman/bossman.db`, where the repo is located via
+   `git rev-parse --git-common-dir` so all worktrees of a repo share one ledger.
+3. `--global` memory commands use `~/.bossman/global.db` instead.
 
-## Interfaces
+The SQLite files are gitignored (`.bossman/*.db*`) and must never be committed.
 
-- CLI first: `bossman` subcommands, human output by default, `--json` everywhere.
-- MCP optional bridge: exists in `internal/mcp`, currently targets spec `2025-03-26`.
-  Target is `2025-11-25` minimum or stateless `2026-07-28` in phase 5, with
-  `outputSchema`/`structuredContent`; batching and the required `initialize` handshake
-  are obsolete in newer revisions.
-- HTTP dashboard: removed from core; may return later as `bossman ui`.
-- Skill: `skills/bossman/SKILL.md` (not created yet).
+## Atomic lease claims
 
-## Key Invariants
+`bossman start <id>` claims a task in one transaction. The claim succeeds only when:
 
-- SQLite is the source of truth; markdown is an optional exported view.
-- The repo-local DB is gitignored; JSONL/markdown exports are the git-facing artifacts.
-- CLI and MCP share one tool/taxonomy surface; no separate MCP-only semantics.
+- the task is `open`, or
+- the task is `in_progress` and its owner matches `--agent` (or `BOSSMAN_AGENT`), or
+- the task is `in_progress` with an expired lease.
+
+It is rejected if an unfinished `blocks` predecessor exists, or if another active
+owner holds a live lease. A successful claim sets `owner`, `lease_until`, status
+`in_progress`, emits a `started` event, and prints task context (parent chain,
+learnings, sibling status). `note` emits progress/heartbeat events; `status --agents`
+reports active work and stale leases.
+
+## Retrieval
+
+- Memory retrieval (`recall`) is FTS5 BM25 over `memories_fts`, returning
+  snippets via `snippet()` with ids and sources rather than full documents.
+- Task search in `search` uses tokenized SQL `LIKE` over task `title`/`body`
+  (every whitespace token must match; AND across tokens), combined with `recall`
+  over memories. A dedicated task FTS index is deferred.
+- `recall` supports `--limit`, `--kind`, `--tag`, and `--global`.
+- `prime` assembles a token-bounded session brief (active task, inbox, recent
+  learnings, hint) constrained by `--max-tokens`.
+- No embeddings, vectors, or hybrid search in the MVP.
+
+## Git-facing artifacts and ingestion
+
+- `export` writes `.bossman/export/issues.jsonl` and `.bossman/export/memories.jsonl`
+  for commit and cross-machine exchange.
+- `import` reads those JSONL files and existing markdown (e.g. glossary, ADRs, plans,
+  handoffs) once; content hashes dedupe repeated imports. Markdown remains a
+  human-facing view, not the store.
+
+## Skill embedding
+
+- `internal/skill/SKILL.md` is embedded with `go:embed` (mirrored at
+  `skills/bossman/SKILL.md` for discoverability).
+- `bossman init` installs it to `.agents/skills/bossman/SKILL.md` and
+  `.claude/skills/bossman/SKILL.md`, and writes `.bossman/session-start.sh` running
+  `exec bossman prime --json`.
+- `AGENTS.md` gets a single pointer line to `bossman prime` and the skill.
+
+## Deferred (Phase 5+)
+
+- MCP bridge (`bossman mcp`) retargeted to MCP spec `2025-11-25` or later, with
+  structured output and no legacy batching/handshake assumptions.
+- `bossman ui` dashboard.
+- Embeddings and hybrid search.
+- Explicit non-goals for the MVP: Dolt/sync, hosted multi-user, vector DB, code mode,
+  and a TUI.
