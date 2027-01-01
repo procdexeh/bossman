@@ -11,7 +11,7 @@ bossman prime [--compact] [--hook-json] [--max-tokens 2000]
 bossman add "title" [--body] [--kind issue|spec|map|ticket|milestone]
                     [--parent id] [--blocked-by id,id] [--label l] [--priority 1..5]
 bossman list [--status s] [--label l] [--mine] [--limit 50] [--all] [--full]
-bossman show <id>                             # task, blockers, children, touched files, last events
+bossman show <id> [<id>...]                             # task, blockers, children, touched files, last events
 bossman ready [--limit 50] [--all] [--full]   # unblocked open tasks, ordered
 bossman next [--agent id]                     # your active task, else top ready
 bossman start <id> [--lease 30m] [--agent id] [--force] # atomic claim + context

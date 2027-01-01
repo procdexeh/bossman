@@ -122,25 +122,55 @@ func hookOwnerCandidates(values ...string) []string {
 	return out
 }
 
-func hookActiveTask(ctx context.Context, conn *sqlx.DB, payload hookPayload) (*db.Task, error) {
-	candidates := hookOwnerCandidates(payload.AgentID, envAgent(), payload.SessionID, "default")
-	for _, owner := range candidates {
-		task, err := db.LatestInProgressByOwner(ctx, conn, owner)
+// hookActiveTasksPool returns the candidate pool of in_progress tasks for hook
+// attribution: tasks owned by the highest-priority matching owner candidate,
+// falling back to all in_progress tasks when none match by owner.
+func hookActiveTasksPool(ctx context.Context, conn *sqlx.DB, payload hookPayload) ([]db.Task, error) {
+	for _, owner := range hookOwnerCandidates(payload.AgentID, envAgent(), payload.SessionID, "default") {
+		tasks, err := db.InProgressByOwner(ctx, conn, owner)
 		if err != nil {
 			return nil, err
 		}
-		if task != nil {
-			return task, nil
+		if len(tasks) > 0 {
+			return tasks, nil
 		}
 	}
-	active, err := db.ListInProgress(ctx, conn)
-	if err != nil {
-		return nil, err
+	return db.ListInProgress(ctx, conn)
+}
+
+// pickHookTaskForFile attributes a touched file conservatively: explicit path
+// (or unique basename) mention in a task's body/title wins even when other
+// tasks are also in_progress; otherwise only attach when the pool is unambiguous
+// (exactly one task). Never guess across multiple active claims.
+func pickHookTaskForFile(pool []db.Task, normRel string) *db.Task {
+	bestScore := 0
+	bestIdx := -1
+	tie := false
+	base := filepath.Base(normRel)
+	for idx := range pool {
+		text := pool[idx].Body + "\n" + pool[idx].Title
+		score := 0
+		if strings.Contains(text, normRel) {
+			score += 2
+		}
+		if base != normRel && strings.Contains(text, base) {
+			score += 1
+		}
+		if score > bestScore {
+			bestScore = score
+			bestIdx = idx
+			tie = false
+		} else if score == bestScore && score > 0 {
+			tie = true
+		}
 	}
-	if len(active) == 1 {
-		return &active[0], nil
+	if bestScore > 0 && !tie && bestIdx >= 0 {
+		return &pool[bestIdx]
 	}
-	return nil, nil
+	if len(pool) == 1 {
+		return &pool[0]
+	}
+	return nil
 }
 
 // hookPostTool records file touches from PostToolUse payloads. It is strictly
@@ -190,8 +220,8 @@ func hookPostTool(stdin io.Reader, stdout io.Writer) error {
 		return nil
 	}
 	defer conn.Close()
-	task, err := hookActiveTask(ctx, conn, payload)
-	if err != nil || task == nil {
+	pool, err := hookActiveTasksPool(ctx, conn, payload)
+	if err != nil || len(pool) == 0 {
 		return nil
 	}
 	repoRoot := repoRootFor(baseDir)
@@ -206,6 +236,10 @@ func hookPostTool(stdin io.Reader, stdout io.Writer) error {
 			continue
 		}
 		seen[norm] = true
+		task := pickHookTaskForFile(pool, norm)
+		if task == nil {
+			continue
+		}
 		if err := db.RecordFileTouch(ctx, conn, task.ID, norm, task.Owner, action); err != nil {
 			return nil
 		}

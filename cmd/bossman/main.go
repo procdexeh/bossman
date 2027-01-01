@@ -863,8 +863,8 @@ func (a *app) cmdShow(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(pos) != 1 {
-		return errors.New("show requires a task id")
+	if len(pos) < 1 {
+		return errors.New("show requires one or more task ids")
 	}
 	conn, _, err := openStore(false)
 	if err != nil {
@@ -872,54 +872,82 @@ func (a *app) cmdShow(args []string) error {
 	}
 	defer conn.Close()
 	ctx := context.Background()
-	task, err := db.GetTask(ctx, conn, pos[0])
+	results := make([]showResult, 0, len(pos))
+	for _, id := range pos {
+		r, err := buildShowResult(ctx, conn, id)
+		if err != nil {
+			return err
+		}
+		results = append(results, *r)
+	}
+	if len(results) == 1 {
+		r := results[0]
+		if a.json {
+			return a.printJSON(r)
+		}
+		printShowResult(&r)
+		return nil
+	}
+	if a.json {
+		return a.printJSON(results)
+	}
+	for i := range results {
+		if i > 0 {
+			fmt.Println()
+		}
+		printShowResult(&results[i])
+	}
+	return nil
+}
+
+func buildShowResult(ctx context.Context, conn *sqlx.DB, id string) (*showResult, error) {
+	task, err := db.GetTask(ctx, conn, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	blockers, err := db.OpenBlockers(ctx, conn, task.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	children, err := db.Children(ctx, conn, task.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	events, err := db.RecentEvents(ctx, conn, task.ID, 10)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	files, err := db.ListFilesForTask(ctx, conn, task.ID, 10)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	res := showResult{Task: task, Blockers: blockers, Children: children, Events: events, Files: files}
-	if a.json {
-		return a.printJSON(res)
-	}
-	printTaskDetail(*task)
-	if len(blockers) > 0 {
+	return &showResult{Task: task, Blockers: blockers, Children: children, Events: events, Files: files}, nil
+}
+
+func printShowResult(res *showResult) {
+	printTaskDetail(*res.Task)
+	if len(res.Blockers) > 0 {
 		fmt.Println("Blocked by:")
-		printTaskLines(blockers)
+		printTaskLines(res.Blockers)
 	}
-	if len(children) > 0 {
+	if len(res.Children) > 0 {
 		fmt.Println("Children:")
-		printTaskLines(children)
+		printTaskLines(res.Children)
 	}
-	if len(files) > 0 {
+	if len(res.Files) > 0 {
 		fmt.Println("Files touched:")
-		for _, f := range files {
+		for _, f := range res.Files {
 			fmt.Printf("  %s %s %s\n", f.Path, f.Action, f.Agent)
 		}
 	} else {
 		fmt.Println("Files touched: (none)")
 	}
-	if len(events) > 0 {
+	if len(res.Events) > 0 {
 		fmt.Println("Events:")
-		for _, ev := range events {
+		for _, ev := range res.Events {
 			fmt.Printf("  %s %-9s %s %s\n", ev.CreatedAt, ev.Kind, ev.Agent, firstLine(ev.Payload))
 		}
 	}
-	return nil
 }
 
 func (a *app) cmdReady(args []string) error {
