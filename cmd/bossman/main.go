@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -21,8 +22,6 @@ import (
 )
 
 const agentsLine = "Track work and project knowledge with `bossman`; run `bossman prime` at session start."
-
-const sessionStartScript = "#!/bin/sh\nexec bossman prime --hook-json\n"
 
 const (
 	defaultListLimit     = 50
@@ -93,6 +92,8 @@ func run(argv []string) error {
 		return a.cmdExport(rest)
 	case "import":
 		return a.cmdImport(rest)
+	case "hook":
+		return a.cmdHook(rest)
 	case "help", "-h", "--help":
 		printUsage(os.Stdout)
 		return nil
@@ -106,7 +107,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage: bossman <command> [flags] [args]
 
 Commands:
-  init        create .bossman/, database, skill install, AGENTS.md pointer, session-start hook
+  init        create .bossman/, database, skill install, AGENTS.md pointer, hook scripts + .claude/settings.json (--no-hooks)
   prime       one-call session start (counts, active tasks, ready tasks, memories, hint)
   add         create a task
   list        list tasks (--limit default 50, --all, --full)
@@ -116,7 +117,7 @@ Commands:
   start       atomically claim a task and print context (--lease, --agent, --force)
   release     return an in_progress task to the open pool (--agent)
   note        add a progress note; prints one-line ack (extends lease while in_progress)
-  done        mark a task done and return next_ready (optional --result, --learn)
+  done        mark a task done and return next_ready (--result, --learn, --verify, --verify-timeout, --unverified)
   fail        mark a task failed (--reason)
   block       block task A by task B
   unblock     remove block of A by B
@@ -127,6 +128,7 @@ Commands:
   status      task counts, active tasks, recent completions (--agents groups by owner)
   export      write .bossman/export/{issues,memories}.jsonl
   import      import JSONL exports and/or markdown docs
+  hook        Claude Code hook entry points: post-tool (file telemetry), stop (close guard)
 
 Flag notes:
   list     --limit N (default 50; 0 = unlimited), --all (same as --limit 0), --full (include body)
@@ -136,7 +138,10 @@ Flag notes:
            --max-tokens N
   note     human output is one line: noted <task-id> (<event-id>); --json returns
            {task_id, event_id, lease_until}
-  done     closes the task and includes up to 5 next_ready compact summaries
+  init     --no-hooks skips merging hooks into .claude/settings.json
+  done     closes the task and includes up to 5 next_ready compact summaries;
+           --verify "<cmd>" runs the command first (must exit 0 unless --unverified),
+           --verify-timeout 2m bounds it, --unverified closes despite verify failure
   start    --lease 30m --agent <id> --force (take over an unexpired lease from a dead agent)
   release  --agent <id>
   recall   --limit N --kind k --tag t --all --global; omit the query (or pass "") for list mode
@@ -157,6 +162,7 @@ Examples:
   bossman recall --all --limit 50 --json
   bossman status --agents
   bossman list --status done --json
+  bossman done bm_abc123 --verify "go test ./..." --result "all green"
 
 All commands accept --json.
 `)
@@ -278,33 +284,45 @@ func cwdOrDot() string {
 	return cwd
 }
 
-// repoRoot returns the repo root derived from git's common dir so linked
-// worktrees share the same ledger. Falls back to cwd outside git.
-func repoRoot() string {
-	cwd := cwdOrDot()
-	out, err := exec.Command("git", "rev-parse", "--git-common-dir").Output()
+// repoRootFor returns the repo root derived from git's common dir so linked
+// worktrees share the same ledger. Falls back to dir outside git.
+func repoRootFor(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		dir = cwdOrDot()
+	}
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "--git-common-dir").Output()
 	if err != nil {
-		return cwd
+		return dir
 	}
 	common := strings.TrimSpace(string(out))
 	if common == "" {
-		return cwd
+		return dir
 	}
 	if !filepath.IsAbs(common) {
-		common = filepath.Join(cwd, common)
+		common = filepath.Join(dir, common)
 	}
 	abs, err := filepath.Abs(common)
 	if err != nil {
-		return cwd
+		return dir
 	}
 	return filepath.Dir(abs)
 }
 
-func projectDBPath() string {
+// repoRoot returns the repo root derived from git's common dir so linked
+// worktrees share the same ledger. Falls back to cwd outside git.
+func repoRoot() string {
+	return repoRootFor(cwdOrDot())
+}
+
+func projectDBPathFor(dir string) string {
 	if p := strings.TrimSpace(os.Getenv("BOSSMAN_DB")); p != "" {
 		return p
 	}
-	return filepath.Join(repoRoot(), ".bossman", "bossman.db")
+	return filepath.Join(repoRootFor(dir), ".bossman", "bossman.db")
+}
+
+func projectDBPath() string {
+	return projectDBPathFor(cwdOrDot())
 }
 
 func globalDBPath() (string, error) {
@@ -371,6 +389,7 @@ func ensureLine(path, line string) (bool, error) {
 
 func (a *app) cmdInit(args []string) error {
 	fs := newFlagSet("init")
+	noHooks := fs.Bool("no-hooks", false, "skip installing hooks into .claude/settings.json")
 	if _, err := parseArgs(fs, args); err != nil {
 		return err
 	}
@@ -418,12 +437,48 @@ func (a *app) cmdInit(args []string) error {
 		return err
 	}
 
+	scripts := []struct {
+		name    string
+		content string
+	}{
+		{"session-start.sh", sessionStartScript},
+		{"post-tool.sh", postToolScript},
+		{"stop.sh", stopScript},
+	}
+	var scriptPaths []string
+	for _, s := range scripts {
+		p := filepath.Join(bmDir, s.name)
+		if err := os.WriteFile(p, []byte(s.content), 0o755); err != nil {
+			return err
+		}
+		if err := os.Chmod(p, 0o755); err != nil {
+			return err
+		}
+		scriptPaths = append(scriptPaths, p)
+	}
 	scriptPath := filepath.Join(bmDir, "session-start.sh")
-	if err := os.WriteFile(scriptPath, []byte(sessionStartScript), 0o755); err != nil {
+
+	hooksMap, err := hooksConfig(projectDir)
+	if err != nil {
 		return err
 	}
-	if err := os.Chmod(scriptPath, 0o755); err != nil {
+	hooksJSONPath := filepath.Join(bmDir, "hooks.json")
+	hooksJSON, err := json.MarshalIndent(map[string]any{"hooks": hooksMap}, "", "  ")
+	if err != nil {
 		return err
+	}
+	hooksJSON = append(hooksJSON, '\n')
+	if err := os.WriteFile(hooksJSONPath, hooksJSON, 0o644); err != nil {
+		return err
+	}
+
+	settingsPath := filepath.Join(projectDir, ".claude", "settings.json")
+	hooksInstalled := false
+	if !*noHooks {
+		if _, err := mergeClaudeHooks(settingsPath, hooksMap); err != nil {
+			return err
+		}
+		hooksInstalled = true
 	}
 
 	result := map[string]any{
@@ -436,6 +491,10 @@ func (a *app) cmdInit(args []string) error {
 		"agents_md_updated":    agentsUpdated,
 		"session_start_script": scriptPath,
 		"session_start_hook":   "SessionStart: " + scriptPath,
+		"hook_scripts":         scriptPaths,
+		"hooks_json_path":      hooksJSONPath,
+		"claude_settings_path": settingsPath,
+		"hooks_installed":      hooksInstalled,
 	}
 	if a.json {
 		return a.printJSON(result)
@@ -454,6 +513,11 @@ func (a *app) cmdInit(args []string) error {
 		fmt.Printf("  .gitignore: already ignores .bossman/*.db*\n")
 	}
 	fmt.Printf("  SessionStart hook template: %s\n", scriptPath)
+	if hooksInstalled {
+		fmt.Printf("  hooks: .claude/settings.json (SessionStart, PostToolUse, Stop, SubagentStop)\n")
+	} else {
+		fmt.Printf("  hooks: skipped (--no-hooks)\n")
+	}
 	return nil
 }
 
@@ -684,6 +748,7 @@ type taskSummary struct {
 	Labels     db.StringList `json:"labels"`
 	Owner      string        `json:"owner"`
 	Result     string        `json:"result"`
+	Verified   bool          `json:"verified"`
 	LeaseUntil *string       `json:"lease_until"`
 	CreatedAt  string        `json:"created_at"`
 	UpdatedAt  string        `json:"updated_at"`
@@ -706,6 +771,7 @@ func summarizeTask(t db.Task) taskSummary {
 		Labels:     labels,
 		Owner:      t.Owner,
 		Result:     t.Result,
+		Verified:   t.Verified,
 		LeaseUntil: t.LeaseUntil,
 		CreatedAt:  t.CreatedAt,
 		UpdatedAt:  t.UpdatedAt,
@@ -784,10 +850,11 @@ func (a *app) cmdList(args []string) error {
 }
 
 type showResult struct {
-	Task     *db.Task   `json:"task"`
-	Blockers []db.Task  `json:"blockers"`
-	Children []db.Task  `json:"children"`
-	Events   []db.Event `json:"events"`
+	Task     *db.Task       `json:"task"`
+	Blockers []db.Task      `json:"blockers"`
+	Children []db.Task      `json:"children"`
+	Events   []db.Event     `json:"events"`
+	Files    []db.FileTouch `json:"files"`
 }
 
 func (a *app) cmdShow(args []string) error {
@@ -821,7 +888,11 @@ func (a *app) cmdShow(args []string) error {
 	if err != nil {
 		return err
 	}
-	res := showResult{Task: task, Blockers: blockers, Children: children, Events: events}
+	files, err := db.ListFilesForTask(ctx, conn, task.ID, 10)
+	if err != nil {
+		return err
+	}
+	res := showResult{Task: task, Blockers: blockers, Children: children, Events: events, Files: files}
 	if a.json {
 		return a.printJSON(res)
 	}
@@ -833,6 +904,14 @@ func (a *app) cmdShow(args []string) error {
 	if len(children) > 0 {
 		fmt.Println("Children:")
 		printTaskLines(children)
+	}
+	if len(files) > 0 {
+		fmt.Println("Files touched:")
+		for _, f := range files {
+			fmt.Printf("  %s %s %s\n", f.Path, f.Action, f.Agent)
+		}
+	} else {
+		fmt.Println("Files touched: (none)")
 	}
 	if len(events) > 0 {
 		fmt.Println("Events:")
@@ -1048,6 +1127,9 @@ func (a *app) cmdDone(args []string) error {
 	result := fs.String("result", "", "result summary")
 	learn := fs.String("learn", "", "durable learning to remember")
 	agent := fs.String("agent", envAgent(), "agent id")
+	verify := fs.String("verify", "", "shell command to run before closing")
+	verifyTimeout := fs.String("verify-timeout", "2m", "timeout for --verify")
+	unverified := fs.Bool("unverified", false, "close even when --verify fails")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -1055,16 +1137,88 @@ func (a *app) cmdDone(args []string) error {
 	if len(pos) != 1 {
 		return errors.New("done requires a task id")
 	}
+	timeout := 2 * time.Minute
+	if strings.TrimSpace(*verifyTimeout) != "" {
+		parsed, err := time.ParseDuration(*verifyTimeout)
+		if err != nil {
+			return fmt.Errorf("invalid --verify-timeout duration %q: %w", *verifyTimeout, err)
+		}
+		if parsed <= 0 {
+			return errors.New("--verify-timeout must be > 0")
+		}
+		timeout = parsed
+	}
 	conn, _, err := openStore(false)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 	ctx := context.Background()
-	task, _, err := db.DoneTask(ctx, conn, pos[0], *result, *learn, resolveAgent(*agent))
+	agentID := resolveAgent(*agent)
+	verifyCmd := strings.TrimSpace(*verify)
+	if verifyCmd != "" {
+		task, err := db.GetTask(ctx, conn, pos[0])
+		if err != nil {
+			return err
+		}
+		exitCode, output := runVerifyCommand(verifyCmd, timeout)
+		tail := tailRunes(strings.TrimSpace(output), 4000)
+		noteTail := tailRunes(tail, 1500)
+		if exitCode != 0 {
+			failPayload := fmt.Sprintf("verify failed (exit %d): %s", exitCode, verifyCmd)
+			if noteTail != "" {
+				failPayload += "\n" + noteTail
+			}
+			if *unverified {
+				note := failPayload + "\nforced close with --unverified"
+				task, _, err = db.DoneTaskWithOptions(ctx, conn, task.ID, db.DoneOptions{
+					Result:    *result,
+					Learn:     *learn,
+					Agent:     agentID,
+					Verified:  false,
+					VerifyCmd: verifyCmd,
+					Note:      note,
+				})
+				if err != nil {
+					return err
+				}
+			} else {
+				if err := db.AddTaskNote(ctx, conn, task.ID, agentID, failPayload); err != nil {
+					return err
+				}
+				return fmt.Errorf("verification failed for %s (exit %d) — task left in_progress (last output):\n%s", task.ID, exitCode, tail)
+			}
+		} else {
+			res := *result
+			if strings.TrimSpace(res) == "" {
+				res = "verified: " + verifyCmd
+			}
+			note := fmt.Sprintf("verify passed (exit 0): %s", verifyCmd)
+			if noteTail != "" {
+				note += "\n" + noteTail
+			}
+			task, _, err = db.DoneTaskWithOptions(ctx, conn, task.ID, db.DoneOptions{
+				Result:    res,
+				Learn:     *learn,
+				Agent:     agentID,
+				Verified:  true,
+				VerifyCmd: verifyCmd,
+				Note:      note,
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return a.finishDone(ctx, conn, task)
+	}
+	task, _, err := db.DoneTaskVerified(ctx, conn, pos[0], *result, *learn, agentID, false, "")
 	if err != nil {
 		return err
 	}
+	return a.finishDone(ctx, conn, task)
+}
+
+func (a *app) finishDone(ctx context.Context, conn *sqlx.DB, task *db.Task) error {
 	nextReady, err := db.Ready(ctx, conn, nextReadyLimit)
 	if err != nil {
 		return err
@@ -1072,10 +1226,69 @@ func (a *app) cmdDone(args []string) error {
 	if a.json {
 		return a.printJSON(doneResult{Task: task, NextReady: summarizeTasks(nextReady)})
 	}
-	fmt.Printf("done %s %s\n", task.ID, singleLine(task.Title))
+	if task.Verified {
+		fmt.Printf("done %s [verified] %s\n", task.ID, singleLine(task.Title))
+	} else {
+		fmt.Printf("done %s %s\n", task.ID, singleLine(task.Title))
+	}
 	fmt.Println("Next ready:")
 	printTaskLines(nextReady)
 	return nil
+}
+
+// runVerifyCommand runs command through sh -c with timeout and returns the
+// exit code (124 on timeout) plus combined stdout/stderr.
+func runVerifyCommand(command string, timeout time.Duration) (int, string) {
+	if timeout <= 0 {
+		timeout = 2 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	c := exec.CommandContext(ctx, "sh", "-c", command)
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	c.Cancel = func() error {
+		if c.Process != nil {
+			return syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
+		}
+		return nil
+	}
+	c.WaitDelay = 2 * time.Second
+	out, err := c.CombinedOutput()
+	output := string(out)
+	if err == nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return 124, output
+		}
+		return 0, output
+	}
+	if ctx.Err() == context.DeadlineExceeded {
+		return 124, output
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		code := exitErr.ExitCode()
+		if code < 0 {
+			code = 1
+		}
+		return code, output
+	}
+	if output == "" {
+		output = err.Error()
+	} else {
+		output += "\n" + err.Error()
+	}
+	return 1, output
+}
+
+func tailRunes(s string, max int) string {
+	if max <= 0 || s == "" {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[len(r)-max:])
 }
 
 func (a *app) cmdFail(args []string) error {
@@ -1301,12 +1514,29 @@ func (a *app) cmdStatus(args []string) error {
 		if e.LastEvent != nil {
 			line += fmt.Sprintf(" last=%s %q", e.LastEvent.Kind, singleLine(e.LastEvent.Payload))
 		}
+		if e.FileCount > 0 {
+			line += fmt.Sprintf(" files=%d", e.FileCount)
+			names := make([]string, 0, 3)
+			for i, p := range e.RecentFiles {
+				if i >= 3 {
+					break
+				}
+				names = append(names, filepath.Base(p))
+			}
+			if len(names) > 0 {
+				line += fmt.Sprintf(" (%s)", strings.Join(names, ", "))
+			}
+		}
 		fmt.Println(line)
 	}
 	fmt.Printf("Recent completed (%d)\n", len(res.RecentDone))
 	for _, r := range res.RecentDone {
+		statusTag := r.Status
+		if r.Verified {
+			statusTag += "] [verified"
+		}
 		line := fmt.Sprintf("  %s [%s] %s owner=%s closed=%s",
-			r.ID, r.Status, r.Title, r.Owner, leaseStr(r.ClosedAt))
+			r.ID, statusTag, r.Title, r.Owner, leaseStr(r.ClosedAt))
 		if r.Result != "" {
 			line += fmt.Sprintf(" result=%q", singleLine(r.Result))
 		}
@@ -1462,6 +1692,14 @@ func printTaskDetail(t db.Task) {
 	}
 	if t.Result != "" {
 		fmt.Printf("  result: %s\n", firstLine(t.Result))
+	}
+	if t.Verified {
+		fmt.Printf("  verified: true\n")
+	} else {
+		fmt.Printf("  verified: false\n")
+	}
+	if t.VerifyCmd != "" {
+		fmt.Printf("  verify_cmd: %s\n", t.VerifyCmd)
 	}
 }
 

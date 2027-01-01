@@ -22,7 +22,7 @@ import (
 const TimeLayout = "2006-01-02T15:04:05.000Z07:00"
 
 // schemaVersion is tracked via SQLite PRAGMA user_version so warm opens skip DDL.
-const schemaVersion = 3
+const schemaVersion = 4
 
 const Schema = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     branch      TEXT NOT NULL DEFAULT '',
     worktree    TEXT NOT NULL DEFAULT '',
     result      TEXT NOT NULL DEFAULT '',
+    verified    INTEGER NOT NULL DEFAULT 0,
+    verify_cmd  TEXT NOT NULL DEFAULT '',
     lease_until TEXT,
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL,
@@ -82,6 +84,16 @@ CREATE INDEX IF NOT EXISTS idx_edges_to ON edges(to_id, kind);
 CREATE INDEX IF NOT EXISTS idx_edges_from ON edges(from_id, kind);
 CREATE INDEX IF NOT EXISTS idx_memories_superseded ON memories(superseded_by);
 CREATE INDEX IF NOT EXISTS idx_events_task_created ON events(task_id, created_at);
+CREATE TABLE IF NOT EXISTS files (
+    path       TEXT NOT NULL,
+    task_id    TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    agent      TEXT NOT NULL DEFAULT '',
+    action     TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (task_id, path, agent)
+);
+CREATE INDEX IF NOT EXISTS idx_files_task ON files(task_id);
+CREATE INDEX IF NOT EXISTS idx_files_agent ON files(agent);
 `
 
 // Open opens the SQLite database at path (creating parent directories) and
@@ -119,7 +131,9 @@ func Open(path string) (*sqlx.DB, error) {
 		defer tx.Rollback()
 		if version < 3 {
 			// memories_fts is a derived index: drop and recreate it when upgrading
-			// to the weighted content/tags/source layout.
+			// to the weighted content/tags/source layout. Only rebuild it from
+			// memories in that same upgrade; v3 databases already have an intact
+			// index and must not get duplicate rows.
 			if _, err := tx.ExecContext(ctx, `DROP TABLE IF EXISTS memories_fts`); err != nil {
 				conn.Close()
 				return nil, fmt.Errorf("drop memories_fts: %w", err)
@@ -129,23 +143,30 @@ func Open(path string) (*sqlx.DB, error) {
 			conn.Close()
 			return nil, fmt.Errorf("init schema: %w", err)
 		}
-		var rows []struct {
-			ID      string `db:"id"`
-			Content string `db:"content"`
-			Tags    string `db:"tags"`
-			Source  string `db:"source"`
-		}
-		if err := tx.SelectContext(ctx, &rows,
-			`SELECT id, content, tags, source FROM memories`); err != nil {
+		// CREATE TABLE IF NOT EXISTS does not add columns to existing tables.
+		if err := migrateTaskColumns(ctx, tx); err != nil {
 			conn.Close()
-			return nil, fmt.Errorf("read memories for fts rebuild: %w", err)
+			return nil, err
 		}
-		for _, r := range rows {
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO memories_fts (content, tags, source, id) VALUES (?, ?, ?, ?)`,
-				r.Content, tagsFTSText(r.Tags), r.Source, r.ID); err != nil {
+		if version < 3 {
+			var rows []struct {
+				ID      string `db:"id"`
+				Content string `db:"content"`
+				Tags    string `db:"tags"`
+				Source  string `db:"source"`
+			}
+			if err := tx.SelectContext(ctx, &rows,
+				`SELECT id, content, tags, source FROM memories`); err != nil {
 				conn.Close()
-				return nil, fmt.Errorf("rebuild memories_fts for %s: %w", r.ID, err)
+				return nil, fmt.Errorf("read memories for fts rebuild: %w", err)
+			}
+			for _, r := range rows {
+				if _, err := tx.ExecContext(ctx,
+					`INSERT INTO memories_fts (content, tags, source, id) VALUES (?, ?, ?, ?)`,
+					r.Content, tagsFTSText(r.Tags), r.Source, r.ID); err != nil {
+					conn.Close()
+					return nil, fmt.Errorf("rebuild memories_fts for %s: %w", r.ID, err)
+				}
 			}
 		}
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
@@ -158,6 +179,37 @@ func Open(path string) (*sqlx.DB, error) {
 		}
 	}
 	return conn, nil
+}
+
+// migrateTaskColumns adds columns introduced after an existing tasks table was
+// created. PRAGMA table_info makes it safe to run on fresh and upgraded DBs.
+func migrateTaskColumns(ctx context.Context, tx *sqlx.Tx) error {
+	var cols []struct {
+		Name string `db:"name"`
+	}
+	if err := tx.SelectContext(ctx, &cols, `SELECT name FROM pragma_table_info('tasks')`); err != nil {
+		return fmt.Errorf("inspect tasks columns: %w", err)
+	}
+	have := make(map[string]bool, len(cols))
+	for _, c := range cols {
+		have[strings.ToLower(c.Name)] = true
+	}
+	additions := []struct {
+		name string
+		ddl  string
+	}{
+		{"verified", `ALTER TABLE tasks ADD COLUMN verified INTEGER NOT NULL DEFAULT 0`},
+		{"verify_cmd", `ALTER TABLE tasks ADD COLUMN verify_cmd TEXT NOT NULL DEFAULT ''`},
+	}
+	for _, add := range additions {
+		if have[add.name] {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, add.ddl); err != nil {
+			return fmt.Errorf("add tasks.%s: %w", add.name, err)
+		}
+	}
+	return nil
 }
 
 func sqliteDSN(path string) string {

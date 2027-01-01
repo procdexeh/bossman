@@ -24,6 +24,8 @@ type Task struct {
 	Branch     string     `db:"branch" json:"branch"`
 	Worktree   string     `db:"worktree" json:"worktree"`
 	Result     string     `db:"result" json:"result"`
+	Verified   bool       `db:"verified" json:"verified"`
+	VerifyCmd  string     `db:"verify_cmd" json:"verify_cmd"`
 	LeaseUntil *string    `db:"lease_until" json:"lease_until"`
 	CreatedAt  string     `db:"created_at" json:"created_at"`
 	UpdatedAt  string     `db:"updated_at" json:"updated_at"`
@@ -610,10 +612,45 @@ VALUES (?, ?, ?, ?, ?, ?)`, ev.ID, ev.TaskID, ev.Agent, ev.Kind, ev.Payload, ev.
 	return fresh, ev, nil
 }
 
+// DoneOptions carries completion fields for DoneTaskWithOptions.
+type DoneOptions struct {
+	Result    string
+	Learn     string
+	Agent     string
+	Verified  bool
+	VerifyCmd string
+	// Note, when non-empty, is recorded as a note event immediately before the
+	// done event in the same transaction (used for verification outcomes).
+	Note string
+}
+
 // DoneTask marks a task done, records a done event, and optionally stores a
 // learning memory (deduped by content hash) in the same transaction.
 func DoneTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, result, learn, agent string) (*Task, *Remembered, error) {
-	agent = defaultAgent(agent)
+	return DoneTaskWithOptions(ctx, conn, idOrPrefix, DoneOptions{
+		Result: result,
+		Learn:  learn,
+		Agent:  agent,
+	})
+}
+
+// DoneTaskVerified closes a task with verification metadata. Existing callers
+// can keep using DoneTask for unverified completions.
+func DoneTaskVerified(ctx context.Context, conn *sqlx.DB, idOrPrefix, result, learn, agent string, verified bool, verifyCmd string) (*Task, *Remembered, error) {
+	return DoneTaskWithOptions(ctx, conn, idOrPrefix, DoneOptions{
+		Result:    result,
+		Learn:     learn,
+		Agent:     agent,
+		Verified:  verified,
+		VerifyCmd: verifyCmd,
+	})
+}
+
+// DoneTaskWithOptions marks a task done, records optional verification metadata
+// and note, inserts the done event, and optionally stores a learning memory in
+// one transaction.
+func DoneTaskWithOptions(ctx context.Context, conn *sqlx.DB, idOrPrefix string, opts DoneOptions) (*Task, *Remembered, error) {
+	agent := defaultAgent(opts.Agent)
 	nowStr := Now()
 
 	tx, err := conn.BeginTxx(ctx, nil)
@@ -630,21 +667,28 @@ func DoneTask(ctx context.Context, conn *sqlx.DB, idOrPrefix, result, learn, age
 		return nil, nil, err
 	}
 
+	if strings.TrimSpace(opts.Note) != "" {
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO events (id, task_id, agent, kind, payload, created_at)
+VALUES (?, ?, ?, 'note', ?, ?)`, newEventID(), task.ID, agent, opts.Note, nowStr); err != nil {
+			return nil, nil, err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `
-UPDATE tasks SET status = 'done', result = ?, closed_at = ?, updated_at = ?, lease_until = NULL
-WHERE id = ?`, result, nowStr, nowStr, task.ID); err != nil {
+UPDATE tasks SET status = 'done', result = ?, verified = ?, verify_cmd = ?, closed_at = ?, updated_at = ?, lease_until = NULL
+WHERE id = ?`, opts.Result, boolInt(opts.Verified), opts.VerifyCmd, nowStr, nowStr, task.ID); err != nil {
 		return nil, nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO events (id, task_id, agent, kind, payload, created_at)
-VALUES (?, ?, ?, 'done', ?, ?)`, newEventID(), task.ID, agent, result, nowStr); err != nil {
+VALUES (?, ?, ?, 'done', ?, ?)`, newEventID(), task.ID, agent, opts.Result, nowStr); err != nil {
 		return nil, nil, err
 	}
 
 	var learned *Remembered
-	if strings.TrimSpace(learn) != "" {
+	if strings.TrimSpace(opts.Learn) != "" {
 		mem, err := rememberQ(ctx, tx, RememberInput{
-			Content: learn,
+			Content: opts.Learn,
 			Kind:    "learning",
 			Scope:   "project",
 			Source:  task.ID,
@@ -662,6 +706,94 @@ VALUES (?, ?, ?, 'done', ?, ?)`, newEventID(), task.ID, agent, result, nowStr); 
 		return nil, learned, err
 	}
 	return fresh, learned, nil
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// TaskNote is a note event to append to a task.
+type TaskNote struct {
+	TaskID  string
+	Agent   string
+	Payload string
+}
+
+// AddTaskNotes appends note events in a single transaction without touching
+// task status, owner, lease, or timestamps.
+func AddTaskNotes(ctx context.Context, conn *sqlx.DB, notes []TaskNote) error {
+	if len(notes) == 0 {
+		return nil
+	}
+	tx, err := conn.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	nowStr := Now()
+	for _, n := range notes {
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO events (id, task_id, agent, kind, payload, created_at)
+VALUES (?, ?, ?, 'note', ?, ?)`, newEventID(), n.TaskID, defaultAgent(n.Agent), n.Payload, nowStr); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// AddTaskNote appends a single note event without modifying the task row.
+func AddTaskNote(ctx context.Context, conn *sqlx.DB, taskID, agent, payload string) error {
+	return AddTaskNotes(ctx, conn, []TaskNote{{TaskID: taskID, Agent: agent, Payload: payload}})
+}
+
+// CountTaskNotesWithPrefix counts note events on taskID whose payload starts
+// with prefix. Used to cap hook-injected stop blocks per task.
+func CountTaskNotesWithPrefix(ctx context.Context, conn *sqlx.DB, taskID, prefix string) (int, error) {
+	var n int
+	err := conn.GetContext(ctx, &n,
+		`SELECT COUNT(*) FROM events WHERE task_id = ? AND kind = 'note' AND payload LIKE ? ESCAPE '\'`,
+		taskID, escapeLike(prefix)+"%")
+	return n, err
+}
+
+// InProgressByOwner returns in_progress tasks owned by owner, most recently
+// updated first.
+func InProgressByOwner(ctx context.Context, conn *sqlx.DB, owner string) ([]Task, error) {
+	tasks := []Task{}
+	if err := conn.SelectContext(ctx, &tasks,
+		`SELECT * FROM tasks WHERE status = 'in_progress' AND owner = ? ORDER BY updated_at DESC, created_at DESC`,
+		owner); err != nil {
+		return nil, err
+	}
+	markStale(tasks, time.Now().UTC())
+	return tasks, nil
+}
+
+// LatestInProgressByOwner returns the most recently updated in_progress task
+// owned by owner, or nil when none exists.
+func LatestInProgressByOwner(ctx context.Context, conn *sqlx.DB, owner string) (*Task, error) {
+	tasks, err := InProgressByOwner(ctx, conn, owner)
+	if err != nil {
+		return nil, err
+	}
+	if len(tasks) == 0 {
+		return nil, nil
+	}
+	return &tasks[0], nil
+}
+
+// ListInProgress returns all in_progress tasks, most recently updated first.
+func ListInProgress(ctx context.Context, conn *sqlx.DB) ([]Task, error) {
+	tasks := []Task{}
+	if err := conn.SelectContext(ctx, &tasks,
+		`SELECT * FROM tasks WHERE status = 'in_progress' ORDER BY updated_at DESC, created_at DESC`); err != nil {
+		return nil, err
+	}
+	markStale(tasks, time.Now().UTC())
+	return tasks, nil
 }
 
 // FailTask marks a task failed with a reason event.
@@ -818,7 +950,9 @@ ORDER BY created_at DESC, rowid DESC LIMIT 1`, taskID)
 
 type StatusEntry struct {
 	Task
-	LastEvent *Event `json:"last_event"`
+	LastEvent   *Event   `json:"last_event"`
+	RecentFiles []string `json:"recent_files"`
+	FileCount   int      `json:"file_count"`
 }
 
 type RecentDoneTask struct {
@@ -827,6 +961,7 @@ type RecentDoneTask struct {
 	Status   string  `db:"status" json:"status"`
 	Owner    string  `db:"owner" json:"owner"`
 	Result   string  `db:"result" json:"result"`
+	Verified bool    `db:"verified" json:"verified"`
 	ClosedAt *string `db:"closed_at" json:"closed_at"`
 }
 
@@ -918,7 +1053,15 @@ func Status(ctx context.Context, conn *sqlx.DB, groupByAgent bool) (*StatusResul
 		if err != nil {
 			return nil, err
 		}
-		entry := StatusEntry{Task: active[i], LastEvent: ev}
+		recentFiles, err := ListRecentFilePaths(ctx, conn, active[i].ID, 5)
+		if err != nil {
+			return nil, err
+		}
+		fileCount, err := CountFilesForTask(ctx, conn, active[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		entry := StatusEntry{Task: active[i], LastEvent: ev, RecentFiles: recentFiles, FileCount: fileCount}
 		res.ActiveTasks = append(res.ActiveTasks, entry)
 		if groupByAgent {
 			owner := active[i].Owner
@@ -931,7 +1074,7 @@ func Status(ctx context.Context, conn *sqlx.DB, groupByAgent bool) (*StatusResul
 
 	recent := []RecentDoneTask{}
 	if err := conn.SelectContext(ctx, &recent, `
-SELECT id, title, status, owner, result, closed_at FROM tasks
+SELECT id, title, status, owner, result, verified, closed_at FROM tasks
 WHERE status IN ('done', 'failed')
 ORDER BY closed_at DESC, updated_at DESC, id DESC LIMIT 10`); err != nil {
 		return nil, err

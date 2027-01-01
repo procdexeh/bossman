@@ -268,12 +268,12 @@ func importJSONL(ctx context.Context, conn *sqlx.DB, path string) (tasks, edges,
 			}
 			result, err := tx.ExecContext(ctx, `
 INSERT OR IGNORE INTO tasks
-(id, kind, title, body, status, priority, parent_id, labels, owner, branch, worktree, result, lease_until, created_at, updated_at, closed_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+(id, kind, title, body, status, priority, parent_id, labels, owner, branch, worktree, result, verified, verify_cmd, lease_until, created_at, updated_at, closed_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				rec.ID, rec.Kind, rec.Title, rec.Body, rec.Status, rec.Priority,
 				nullableString(rec.ParentID), encodeStringList(rec.Labels), rec.Owner,
-				rec.Branch, rec.Worktree, rec.Result, nullableString(rec.LeaseUntil),
-				rec.CreatedAt, rec.UpdatedAt, nullableString(rec.ClosedAt))
+				rec.Branch, rec.Worktree, rec.Result, boolInt(rec.Verified), rec.VerifyCmd,
+				nullableString(rec.LeaseUntil), rec.CreatedAt, rec.UpdatedAt, nullableString(rec.ClosedAt))
 			if err != nil {
 				return 0, 0, 0, 0, 0, fmt.Errorf("%s:%d: import task %s: %w", path, lineNo, rec.ID, err)
 			}

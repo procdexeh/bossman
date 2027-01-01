@@ -13,7 +13,7 @@ glossary/ADRs. Map them to bossman as follows:
 | Create a ticket / spec | `bossman add "<title>" --kind ticket` or `--kind spec --body ...` |
 | List ready issues | `bossman ready --json` |
 | Show an issue | `bossman show <id>` |
-| Close an issue | `bossman done <id> --result "..." [--learn "..."]` (also returns `next_ready`) |
+| Close an issue | `bossman done <id> --verify "<test cmd>" --result "..." [--learn "..."]` (also returns `next_ready`; omit `--verify` if unverified) |
 | Capture a glossary term | `bossman remember "..." --kind glossary --source GLOSSARY.md` |
 | Capture an ADR / decision | `bossman remember "..." --kind adr --source docs/adr/...` or `--kind decision` |
 
@@ -35,45 +35,34 @@ handoff or status markdown:
    If the claim fails (already leased or blocked), it aborts cleanly instead of
    working on a taken task.
 4. During work it records progress and heartbeats with `bossman note <id> "..."`.
-5. On completion: `bossman done <id> --result "..." --learn "..."`, which also stores
-   a learning memory.
+5. On completion: `bossman done <id> --verify "<test cmd>" --result "..." --learn "..."`,
+   which runs the verification, stores a learning memory, and refuses to close on a
+   non-zero exit unless `--unverified` is passed.
 
 The orchestrator polls `bossman status --agents --json` for active owners and stale
 leases rather than reading handoff markdown from a temp directory.
 
-## SessionStart hook
+## Claude Code hooks
 
-`bossman init` generates `.bossman/session-start.sh`:
+`bossman init` now installs all hooks automatically: it writes
+`.bossman/session-start.sh`, `.bossman/post-tool.sh`, `.bossman/stop.sh` (0755) and
+`.bossman/hooks.json`, then idempotently merges `SessionStart`, `PostToolUse` (matcher
+`Edit|Write|MultiEdit|NotebookEdit|Bash`), `Stop`, and `SubagentStop` hook groups into
+`.claude/settings.json` using absolute script paths. Existing settings keys and custom
+hook groups are preserved, and re-running `init` never duplicates bossman hooks.
 
-```sh
-#!/bin/sh
-exec bossman prime --hook-json
-```
+- `SessionStart` → `exec bossman prime --hook-json` (compact brief wrapped in
+  `hookSpecificOutput.additionalContext`; plain-text hooks can use `--compact`).
+- `PostToolUse` → `exec bossman hook post-tool` records touched files into `files` for
+  the active claimed task (Edit/Write/MultiEdit/NotebookEdit plus conservative Bash
+  write-path extraction) with no model tokens spent.
+- `Stop` / `SubagentStop` → `exec bossman hook stop` blocks finishing while unclosed
+  `in_progress` claims remain (up to 2 blocks per task) and resolves owners via
+  `BOSSMAN_AGENT`/`agent_id`/`session_id`/`default`; subagent stops include `agent_id`.
 
-`--hook-json` wraps the compact plain-text brief in Claude Code's SessionStart JSON
-(`hookSpecificOutput.additionalContext`). For hooks that consume plain text instead,
-use `bossman prime --compact`.
-
-Register it in Claude Code's `.claude/settings.json` (the empty matcher is optional):
-
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bossman prime --hook-json"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
+All hooks are fail-open (exit 0 silently on errors/irrelevant tools) and never create a
+DB in a non-bossman project. Pass `bossman init --no-hooks` to skip modifying
+`.claude/settings.json`; `.bossman/hooks.json` is still written as a manual template.
 Add one pointer line to `AGENTS.md`:
 
 ```md

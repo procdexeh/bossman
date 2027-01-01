@@ -47,7 +47,7 @@ func TestSchemaInit(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("db file not created: %v", err)
 	}
-	for _, table := range []string{"tasks", "edges", "memories", "events", "memories_fts"} {
+	for _, table := range []string{"tasks", "edges", "memories", "events", "memories_fts", "files"} {
 		var name string
 		err := conn.Get(&name, `SELECT name FROM sqlite_master WHERE name = ?`, table)
 		if err != nil {
@@ -1715,8 +1715,8 @@ VALUES (?, 'project', 'fact', ?, 'docs/auth.md', 'hash1', '["auth","tokens"]', ?
 	ctx := context.Background()
 
 	var version int
-	if err := conn.Get(&version, `PRAGMA user_version`); err != nil || version != 3 {
-		t.Fatalf("user_version = %d err=%v, want 3", version, err)
+	if err := conn.Get(&version, `PRAGMA user_version`); err != nil || version != 4 {
+		t.Fatalf("user_version = %d err=%v, want 4", version, err)
 	}
 	var memCount, ftsCount int
 	if err := conn.Get(&memCount, `SELECT COUNT(*) FROM memories`); err != nil || memCount != 2 {
@@ -1866,8 +1866,8 @@ func TestOpenSetsUserVersionAndSkipsWarmDDL(t *testing.T) {
 		t.Fatalf("open 1: %v", err)
 	}
 	var v int
-	if err := conn.Get(&v, "PRAGMA user_version"); err != nil || v != 3 {
-		t.Fatalf("user_version = %d err=%v, want 3", v, err)
+	if err := conn.Get(&v, "PRAGMA user_version"); err != nil || v != 4 {
+		t.Fatalf("user_version = %d err=%v, want 4", v, err)
 	}
 	conn.Close()
 
@@ -1877,7 +1877,7 @@ func TestOpenSetsUserVersionAndSkipsWarmDDL(t *testing.T) {
 		t.Fatalf("open 2: %v", err)
 	}
 	defer legacy.Close()
-	if err := legacy.Get(&v, "PRAGMA user_version"); err != nil || v != 3 {
+	if err := legacy.Get(&v, "PRAGMA user_version"); err != nil || v != 4 {
 		t.Fatalf("reopen user_version = %d err=%v", v, err)
 	}
 }

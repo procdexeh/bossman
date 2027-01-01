@@ -11,9 +11,11 @@ product rationale and phases.
 - Output: human-readable by default, `--json` on every command.
 - Commands: `init`, `prime`, `add`, `list`, `show`, `ready`, `next`, `start`,
   `release`, `note`, `done`, `fail`, `block`, `unblock`, `link`, `remember`,
-  `recall`, `search`, `status`, `export`, `import`.
-- `init` creates `.bossman/`, ensures the gitignore entry, and installs the skill and
-  session-start script.
+  `recall`, `search`, `status`, `export`, `import`, `hook`.
+- `init` creates `.bossman/`, ensures the gitignore entry, installs the skill, writes
+  hook scripts (`session-start.sh`, `post-tool.sh`, `stop.sh`) plus `.bossman/hooks.json`,
+  and idempotently merges `SessionStart`/`PostToolUse`/`Stop`/`SubagentStop` into
+  `.claude/settings.json` (`--no-hooks` skips the settings merge).
 
 ## Output contract
 
@@ -24,9 +26,12 @@ product rationale and phases.
   `... +K more (use --limit N or --all)`.
 - `note <id> "text"` prints one line: `noted <task-id> (<event-id>)`. `note --json`
   returns `{"task_id", "event_id", "lease_until"}` rather than the full task/event.
-- `done` prints `done <id> <title>` followed by a `Next ready:` section (up to 5 compact
+- `done` prints `done <id> [verified] <title>` followed by a `Next ready:` section (up to 5 compact
   ready tasks, or `  (none)`). `done --json` returns `{"task": <full updated task>,
-  "next_ready": [<compact summaries without body>]}`.
+  "next_ready": [<compact summaries without body>]}`. `--verify "<cmd>"` runs `sh -c`
+  before the write transaction with `--verify-timeout` (default `2m`); exit 0 sets
+  `verified=1`/`verify_cmd` plus a `verify passed` note, non-zero records a `verify failed`
+  note and leaves the task `in_progress` unless `--unverified` forces an unverified close.
 - `prime --compact` prints a deterministic, timestamp-free brief (static lines first,
   target <=1,400 chars, memory content trimmed first if needed). Compact mode defaults
   to 3 memories of 140 chars each; normal mode honors `--max-memories` (default 5) and
@@ -34,14 +39,15 @@ product rationale and phases.
   Claude Code SessionStart JSON: `hookSpecificOutput.additionalContext` with
   `hookEventName: "SessionStart"`.
 
-## Storage and schema v3
+## Storage and schema v4
 
 `internal/db` owns a single SQLite database per project with WAL, `busy_timeout`,
 `foreign_keys=ON`, and a single writer (`SetMaxOpenConns(1)`).
 
 - `tasks`: id (`bm_` prefix), `kind` (`issue|spec|map|ticket|milestone`), `title`,
   `body`, `status` (`open|in_progress|blocked|done|failed|cancelled`), `priority`,
-  `parent_id`, `labels`, `owner`, `branch`, `worktree`, `lease_until`, timestamps.
+  `parent_id`, `labels`, `owner`, `branch`, `worktree`, `result`, `verified` (bool),
+  `verify_cmd`, `lease_until`, timestamps.
 - `edges`: `(from_id, to_id, kind)` where kinds include `blocks`, `child_of`,
   `relates`, `duplicates`, `supersedes`. A `blocks` edge means `from_id` blocks
   `to_id`.
@@ -49,10 +55,13 @@ product rationale and phases.
   glossary|adr|handoff`), `content`, `source`, `content_hash` (sha256, dedupes on
   insert), `tags`, `superseded_by`, timestamps. A memory with `superseded_by` set is
   hidden from recall and search.
+- `files`: `(task_id, path, agent)` primary key with `action` and `updated_at`,
+  recording auto-captured file touches for the active task (`ListFilesForTask`,
+  `RecordFileTouch` upserts action/timestamp); indexes on `task_id` and `agent`.
 - `memories_fts`: standalone FTS5 table over memories with `content`, `tags`
-  (space-separated normalized tags), `source`, and `id UNINDEXED`. Schema v3
-  migrates v2 databases by dropping and rebuilding this derived index from the
-  `memories` rows.
+  (space-separated normalized tags), `source`, and `id UNINDEXED`. Schema v4 only
+  drops/rebuilds this derived index when migrating from `version < 3`; v3→v4 keeps
+  existing FTS rows intact and `ALTER TABLE`s new task columns (no duplicate FTS rows).
 - `events`: append-only log `(id, task_id, agent, kind, payload, created_at)` for
   `started`, `progress`, `note`, `heartbeat`, `done`, `failed`. Status changes are
   recorded as events; leases and heartbeats live here and on `tasks.lease_until`.
@@ -87,6 +96,22 @@ and preserves the original `owner` when set. A successful claim sets `owner`,
 `status --agents` reports active work, stale leases, recent completions, and
 per-owner active/done summaries.
 
+## Claude Code hooks
+
+`bossman hook post-tool` reads `PostToolUse` stdin JSON and records file touches on the
+active `in_progress` task for `Edit|Write|MultiEdit|NotebookEdit` and, conservatively,
+`Bash` (`>`/`>>` redirects, `tee`, `write_text(`, `sed -i`, `cp`/`mv` tokens; heredoc
+bodies stripped, `.bossman/` and outside-project paths skipped, max 10 paths/call).
+Task owner resolution priority: payload `agent_id` → `BOSSMAN_AGENT` → `session_id` →
+`default`; if none matches, post-tool falls back to the sole active task only when
+exactly one `in_progress` task exists. `bossman hook stop` reads `Stop`/`SubagentStop`
+JSON, prefers `BOSSMAN_AGENT`-owned active tasks (else `agent_id`/`session_id`/`default`)
+and emits `{"decision":"block","reason":...}` while claims remain open, recording a
+`hook:stop-block agent=<owner>` note and capping at 2 blocks per task (honoring
+`stop_hook_active` as an extra backstop alongside Claude Code's 8-continuation cap).
+Both hooks are fail-open: malformed input, irrelevant tools, DB errors, or missing DBs
+(no `.bossman` dir/file) exit 0 with no output.
+
 ## Retrieval
 
 - Memory retrieval (`recall`) is FTS5 BM25 over `memories_fts` with column
@@ -119,10 +144,10 @@ per-owner active/done summaries.
   `internal/skill/references/commands.md` (one-level progressive-disclosure reference)
   are embedded with `go:embed` (mirrored at `skills/bossman/` for discoverability).
 - `bossman init` installs both to `.agents/skills/bossman/` and
-  `.claude/skills/bossman/` (preserving `references/commands.md`), and writes
-  `.bossman/session-start.sh` running
-  `exec bossman prime --hook-json` (Claude Code SessionStart JSON wrapping the compact
-  brief; plain-text output hooks can use `bossman prime --compact`).
+  `.claude/skills/bossman/` (preserving `references/commands.md`), writes hook scripts
+  running `exec bossman prime --hook-json` (SessionStart), `exec bossman hook post-tool`
+  (`PostToolUse` matcher `Edit|Write|MultiEdit|NotebookEdit|Bash`), and `exec bossman hook stop`
+  (`Stop`/`SubagentStop`), and merges them idempotently into `.claude/settings.json`.
 - `AGENTS.md` gets a single pointer line to `bossman prime` and the skill.
 
 ## Deferred (Phase 5+)
