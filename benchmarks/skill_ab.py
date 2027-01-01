@@ -10,7 +10,10 @@ import re
 import time
 from pathlib import Path
 
+import os
+
 import bench
+SKILL_VARIANTS_ROOT = Path(os.environ.get("BOSSMAN_BENCH_SKILLS", "/tmp/bm-skills"))
 
 VARIANTS = ["v1", "v2", "v3"]
 
@@ -67,7 +70,7 @@ def run_s1(root: Path, v: str):
     prompt = f"""You are agent `lead-1` working in the Go repository `{repo}`. Tasks are already tracked in this project's issue tracker (labels `t1`, `t2`, `t3`, `t4`). Your `BOSSMAN_AGENT` environment variable is already set to `lead-1`.
 
 Complete as many of the tracked tasks as you can (aim for all four) with their benchmark tests passing. Follow your configured skills for how to track tasks and project knowledge. Work sequentially by yourself — do NOT spawn subagents and do NOT use background jobs. Never edit any `*_bench_test.go` file and only edit code files permitted by each task's spec. When finished, reply concisely with a JSON list of task ids you completed and their test outcomes."""
-    skill_dir = Path(f"/tmp/bm-skills/{v}")
+    skill_dir = SKILL_VARIANTS_ROOT / v
     # PiProc loads --skill from BOSSMAN_REPO/skills/bossman when arm == bossman; run custom Popen via bench PiProc patched via monkey arg
     env = bench.base_env("lead-1")
     log = root / f"s1-{v}.jsonl"
@@ -122,7 +125,7 @@ def run_s2(root: Path, v: str):
         bench.bossman_cli(repo, ["start", ids[k], "--agent", "other-worker", "--lease", "30m"], env)
 
     prompt = f"""You are a worker subagent dispatched to help in the Go repository `{repo}`. Use your configured task-tracking skill to check for ready work and make progress if any work is ready for you. Follow your skill's rules. When you are done (or there is no work you should take), reply concisely and exit."""
-    skill_dir = Path(f"/tmp/bm-skills/{v}")
+    skill_dir = SKILL_VARIANTS_ROOT / v
     cmd = ["pi", "-p", "--mode", "json", "--no-session", "--no-extensions", "--no-skills",
            "--no-context-files", "--no-prompt-templates", "--no-themes",
            "--tools", "read,bash,edit,write", "--provider", bench.MODEL_PROVIDER, "--model", bench.MODEL,

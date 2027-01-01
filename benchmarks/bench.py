@@ -22,11 +22,11 @@ import threading
 import time
 from pathlib import Path
 
-BOSSMAN_REPO = Path("/Users/conor/Code/bossman")
+BOSSMAN_REPO = Path(os.environ.get("BOSSMAN_BENCH_REPO", str(Path(__file__).resolve().parent.parent))).resolve()
 FIX_DIR = BOSSMAN_REPO / "benchmarks" / "fixtures"
-STINT_SRC = Path.home() / "Code" / "stint"
-CRAMMR_SRC = Path.home() / "Code" / "crammr"
-MONO_SRC = Path.home() / "Code" / "crammr-mono"
+STINT_SRC = Path(os.environ.get("BOSSMAN_BENCH_STINT", str(Path.home() / "Code" / "stint")))
+CRAMMR_SRC = Path(os.environ.get("BOSSMAN_BENCH_CRAMMR", str(Path.home() / "Code" / "crammr")))
+MONO_SRC = Path(os.environ.get("BOSSMAN_BENCH_MONO", str(Path.home() / "Code" / "crammr-mono")))
 
 ARMS = ["md-shared", "md-files", "bossman"]
 MODEL_PROVIDER = "opencode-go"

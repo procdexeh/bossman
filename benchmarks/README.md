@@ -30,9 +30,9 @@ the findings. Start with these reports:
 - `hooks_bench.py` — markdown tickets vs prompt-only bossman vs simulated Claude Code
   hook driver (invokes real `bossman hook post-tool` / `hook stop` binaries using
   Claude Code's documented JSON protocol around `pi -p` processes).
-- `skill_ab.py` — skill A/B/C runner (expects variant skill directories in
-  `/tmp/bm-skills/{v1,v2,v3}/SKILL.md` — archival experiment script; see committed
-  `results/skill_ab.json`).
+- `skill_ab.py` — skill A/B/C runner (expects variant skill directories at
+  `$BOSSMAN_BENCH_SKILLS/{v1,v2,v3}/SKILL.md`, default `/tmp/bm-skills` — archival
+  experiment script; see committed `results/skill_ab.json`).
 - `p0_ab.py` — P0 output-compaction before/after binary benchmark.
 - `gen_report.py` — formats the committed `RESULTS.md` tables from pre-aggregated run
   summary files (`results/*.json` are the canonical raw aggregates).
@@ -42,20 +42,23 @@ the findings. Start with these reports:
 
 ## Re-running on your machine (notes for contributors)
 
-These scripts were run on the maintainer's machine and have hard-coded local inputs
-at the top of `bench.py` (`BOSSMAN_REPO`, `STINT_SRC`, `CRAMMR_SRC`, `MONO_SRC`):
+Paths resolve relative to the repo checkout by default (`BOSSMAN_REPO` is computed
+from each script's location). Fixture repos are not bundled with bossman, so scripts
+that use them read environment overrides (falling back to `~/Code/<name>`):
 
-- `BOSSMAN_REPO` points to this repo (defaults to `/Users/conor/Code/bossman`).
-- `STINT_SRC` expects a local copy of the maintainer's `stint` Go repo (tasks target
-  its specific `internal/database`, `internal/scraper`, and `internal/server` files
-  and pre-existing bugs). Fixtures also draw ~87 KB of docs from local `crammr` /
-  `crammr-mono` checkouts.
-- Requires `pi` CLI on PATH with credentials configured for provider `opencode-go`
-  model `deepseek-v4.1-flash`, Python 3 stdlib, Go 1.25+, and `git`.
+- `BOSSMAN_BENCH_REPO` — path to this repo (defaults to auto-detected checkout root).
+- `BOSSMAN_BENCH_STINT` — path to a local `stint` Go checkout (defaults to `~/Code/stint`;
+  tasks target its specific `internal/database`, `internal/scraper`, and `internal/server`
+  files and pre-existing bugs, and fixtures place `*_bench_test.go` specs against it).
+- `BOSSMAN_BENCH_CRAMMR` and `BOSSMAN_BENCH_MONO` — paths to `crammr` / `crammr-mono`
+  markdown checkouts (defaults `~/Code/crammr` and `~/Code/crammr-mono`; provide the
+  ~87 KB of real docs for the retrieval experiments).
+- `BOSSMAN_BENCH_SKILLS` — variant skill directory for `skill_ab.py` (default `/tmp/bm-skills`).
 
-To adapt to another machine: update those path constants in `bench.py` (imported by
-the other runners) and place your `stint` checkout at `STINT_SRC` — sandboxes are
-created under `/tmp` and original repos are never modified.
+Other requirements: `pi` CLI on PATH with credentials configured for provider
+`opencode-go` model `deepseek-v4.1-flash`, Python 3 stdlib, Go 1.25+, and `git`. All
+agent sandboxes are created in temporary directories; source fixture repos are never
+modified.
 
 Example:
 
