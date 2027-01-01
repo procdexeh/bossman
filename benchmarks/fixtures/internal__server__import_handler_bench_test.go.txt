@@ -1,0 +1,31 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestBenchT6ImportHandler(t *testing.T) {
+	s := newBenchServer(t)
+	csv := "pid,constructor,engine,points\nFER,Ferrari,066,200\n"
+	req := httptest.NewRequest("POST", "/import", strings.NewReader(csv))
+	w := httptest.NewRecorder()
+	s.ImportCSVHandler(w, req)
+	if w.Code != 200 {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	var body map[string]int
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body["imported"] != 1 {
+		t.Fatalf("bad body %q err=%v", w.Body.String(), err)
+	}
+	if got := w.Header().Get("X-Import-Batch-Size"); got != "137" {
+		t.Fatalf("X-Import-Batch-Size = %q, want 137", got)
+	}
+	bad := httptest.NewRecorder()
+	s.ImportCSVHandler(bad, httptest.NewRequest("POST", "/import", strings.NewReader("bad\n")))
+	if bad.Code != 400 {
+		t.Fatalf("expected 400 for bad csv, got %d", bad.Code)
+	}
+}

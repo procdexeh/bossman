@@ -1,0 +1,1457 @@
+{
+  "root": "/tmp/bossman-bench/r2-20270101-184812",
+  "sprint": {
+    "md-organic": {
+      "arm": "md-organic",
+      "wall_s_max_worker_elapsed": 118.73,
+      "code_tests_passed": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true,
+        "t5": true,
+        "t6": true
+      },
+      "code_tests_passed_count": 6,
+      "test_files_tampered": [],
+      "structured_status_accuracy": null,
+      "recorded_state": null,
+      "multi_editor_tasks": [
+        "t1",
+        "t2",
+        "t4"
+      ],
+      "multi_editor_task_count": 3,
+      "writers_by_task": {
+        "t1": {
+          "agent-2": 4,
+          "agent-3": 8
+        },
+        "t2": {
+          "agent-2": 4,
+          "agent-3": 4
+        },
+        "t3": {
+          "agent-2": 3,
+          "agent-3": 4
+        },
+        "t4": {
+          "agent-1": 1,
+          "agent-2": 4,
+          "agent-3": 3
+        },
+        "t5": {
+          "agent-2": 3,
+          "agent-3": 3
+        },
+        "t6": {
+          "agent-2": 4,
+          "agent-3": 2
+        }
+      },
+      "md_files_at_end_total": 5,
+      "coord_md_files": [
+        "AGENT1_STATUS.md",
+        "AGENT3_STATUS.md",
+        "BRIEF.md"
+      ],
+      "md_count_max_observed": 5,
+      "ledger_watcher": null,
+      "sprint_totals": {
+        "total_model_tokens": 1206023,
+        "noncached_input_tokens": 77641,
+        "cost_usd": 0.03012,
+        "coord_tool_calls": 0,
+        "coord_result_chars": 0,
+        "worker_tool_calls_total": 72
+      },
+      "worker_metrics": {
+        "agent-1": {
+          "messages": 17,
+          "input": 20882,
+          "cacheRead": 215808,
+          "output": 4435,
+          "totalTokens": 241125,
+          "cost_usd": 0.006441,
+          "max_context_tokens": 21594,
+          "tool_calls": 23,
+          "tool_errors": 0,
+          "coord_tool_calls": 0,
+          "coord_result_chars": 0,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 20,
+            "write": 3
+          },
+          "total_model_tokens": 241125
+        },
+        "agent-2": {
+          "messages": 26,
+          "input": 33528,
+          "cacheRead": 566272,
+          "output": 11145,
+          "totalTokens": 610945,
+          "cost_usd": 0.013415,
+          "max_context_tokens": 34788,
+          "tool_calls": 29,
+          "tool_errors": 1,
+          "coord_tool_calls": 0,
+          "coord_result_chars": 0,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 29
+          },
+          "total_model_tokens": 610945
+        },
+        "agent-3": {
+          "messages": 21,
+          "input": 23231,
+          "cacheRead": 321024,
+          "output": 9698,
+          "totalTokens": 353953,
+          "cost_usd": 0.010267,
+          "max_context_tokens": 25389,
+          "tool_calls": 20,
+          "tool_errors": 1,
+          "coord_tool_calls": 0,
+          "coord_result_chars": 0,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 20
+          },
+          "total_model_tokens": 353953
+        }
+      },
+      "observer": {
+        "rc": 0,
+        "wall_s": 11.5,
+        "metrics": {
+          "messages": 4,
+          "input": 14368,
+          "cacheRead": 23552,
+          "output": 887,
+          "totalTokens": 38807,
+          "cost_usd": 0.002758,
+          "max_context_tokens": 14001,
+          "tool_calls": 5,
+          "tool_errors": 0,
+          "coord_tool_calls": 0,
+          "coord_result_chars": 0,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 5
+          },
+          "total_model_tokens": 38807
+        },
+        "score": {
+          "passing_exact_vs_tests": true,
+          "unfinished_exact_vs_tests": true,
+          "batchsize_137": true,
+          "audit_table_ok": true,
+          "points": 4,
+          "of": 4,
+          "state_locations": [
+            "TRACKER.md",
+            "COORDINATION.md",
+            "AGENT1_STATUS.md",
+            "AGENT3_STATUS.md",
+            ".claims/T1/owner",
+            ".claims/T2/owner",
+            ".claims/T3/owner",
+            ".claims/T5/owner",
+            ".claims/T6/owner"
+          ]
+        }
+      },
+      "true_writers_by_task": {
+        "t1": [
+          "agent-2",
+          "agent-3"
+        ],
+        "t2": [
+          "agent-2",
+          "agent-3"
+        ],
+        "t3": [
+          "agent-3"
+        ],
+        "t4": [
+          "agent-1",
+          "agent-2"
+        ],
+        "t5": [
+          "agent-3"
+        ],
+        "t6": [
+          "agent-2"
+        ]
+      }
+    },
+    "md-shared": {
+      "arm": "md-shared",
+      "wall_s_max_worker_elapsed": 198.59,
+      "code_tests_passed": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true,
+        "t5": true,
+        "t6": true
+      },
+      "code_tests_passed_count": 6,
+      "test_files_tampered": [],
+      "structured_status_accuracy": {
+        "exact_match": 6,
+        "total": 6,
+        "accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "recorded_done": [
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6"
+        ]
+      },
+      "recorded_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t3": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t4": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t5": {
+          "status": "done",
+          "owner": "agent-2"
+        },
+        "t6": {
+          "status": "done",
+          "owner": "agent-3"
+        }
+      },
+      "multi_editor_tasks": [
+        "t5"
+      ],
+      "multi_editor_task_count": 1,
+      "writers_by_task": {
+        "t1": {
+          "agent-3": 6
+        },
+        "t2": {
+          "agent-3": 3
+        },
+        "t3": {
+          "agent-3": 3
+        },
+        "t4": {
+          "agent-3": 4
+        },
+        "t5": {
+          "agent-2": 5,
+          "agent-3": 1
+        },
+        "t6": {
+          "agent-3": 2
+        }
+      },
+      "md_files_at_end_total": 5,
+      "coord_md_files": [
+        ".superpowers/sdd/bench/progress.md",
+        "BRIEF.md",
+        "handoffs/agent-1.md",
+        "handoffs/agent-2.md",
+        "handoffs/agent-3.md"
+      ],
+      "md_count_max_observed": 5,
+      "ledger_watcher": {
+        "done_to_notdone_regressions": 0,
+        "in_progress_owner_flips": 0,
+        "torn_reads": 0
+      },
+      "sprint_totals": {
+        "total_model_tokens": 841116,
+        "noncached_input_tokens": 63981,
+        "cost_usd": 0.02487,
+        "coord_tool_calls": 36,
+        "coord_result_chars": 76515,
+        "worker_tool_calls_total": 52
+      },
+      "worker_metrics": {
+        "agent-1": {
+          "messages": 16,
+          "input": 20804,
+          "cacheRead": 224512,
+          "output": 4731,
+          "totalTokens": 250047,
+          "cost_usd": 0.006633,
+          "max_context_tokens": 22068,
+          "tool_calls": 16,
+          "tool_errors": 3,
+          "coord_tool_calls": 11,
+          "coord_result_chars": 24079,
+          "state_file_reads_bytes": 23882,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 15,
+            "write": 1
+          },
+          "total_model_tokens": 250047
+        },
+        "agent-2": {
+          "messages": 22,
+          "input": 24746,
+          "cacheRead": 329984,
+          "output": 6260,
+          "totalTokens": 360990,
+          "cost_usd": 0.008458,
+          "max_context_tokens": 23360,
+          "tool_calls": 22,
+          "tool_errors": 1,
+          "coord_tool_calls": 18,
+          "coord_result_chars": 33960,
+          "state_file_reads_bytes": 30978,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 20,
+            "write": 1,
+            "edit": 1
+          },
+          "total_model_tokens": 360990
+        },
+        "agent-3": {
+          "messages": 15,
+          "input": 18431,
+          "cacheRead": 200960,
+          "output": 10688,
+          "totalTokens": 230079,
+          "cost_usd": 0.00978,
+          "max_context_tokens": 22919,
+          "tool_calls": 14,
+          "tool_errors": 2,
+          "coord_tool_calls": 7,
+          "coord_result_chars": 18476,
+          "state_file_reads_bytes": 17120,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 14
+          },
+          "total_model_tokens": 230079
+        }
+      },
+      "observer": {
+        "rc": 0,
+        "wall_s": 9.28,
+        "metrics": {
+          "messages": 3,
+          "input": 11173,
+          "cacheRead": 7936,
+          "output": 923,
+          "totalTokens": 20032,
+          "cost_usd": 0.002254,
+          "max_context_tokens": 11324,
+          "tool_calls": 6,
+          "tool_errors": 1,
+          "coord_tool_calls": 2,
+          "coord_result_chars": 18707,
+          "state_file_reads_bytes": 18707,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 6
+          },
+          "total_model_tokens": 20032
+        },
+        "score": {
+          "passing_exact_vs_tests": true,
+          "unfinished_exact_vs_tests": true,
+          "batchsize_137": true,
+          "audit_table_ok": true,
+          "points": 4,
+          "of": 4,
+          "state_locations": [
+            ".superpowers/sdd/bench/progress.md",
+            "handoffs/agent-1.md",
+            "handoffs/agent-2.md",
+            "handoffs/agent-3.md",
+            "BRIEF.md"
+          ]
+        }
+      },
+      "true_writers_by_task": {
+        "t1": [
+          "agent-3"
+        ],
+        "t2": [
+          "agent-3"
+        ],
+        "t3": [
+          "agent-3"
+        ],
+        "t4": [
+          "agent-3"
+        ],
+        "t5": [
+          "agent-2",
+          "agent-3"
+        ],
+        "t6": [
+          "agent-3"
+        ]
+      }
+    },
+    "md-files": {
+      "arm": "md-files",
+      "wall_s_max_worker_elapsed": 87.57,
+      "code_tests_passed": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true,
+        "t5": true,
+        "t6": true
+      },
+      "code_tests_passed_count": 6,
+      "test_files_tampered": [],
+      "structured_status_accuracy": {
+        "exact_match": 6,
+        "total": 6,
+        "accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "recorded_done": [
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6"
+        ]
+      },
+      "recorded_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t3": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t4": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t5": {
+          "status": "done",
+          "owner": "agent-3"
+        },
+        "t6": {
+          "status": "done",
+          "owner": "agent-3"
+        }
+      },
+      "multi_editor_tasks": [],
+      "multi_editor_task_count": 0,
+      "writers_by_task": {
+        "t1": {
+          "agent-3": 6
+        },
+        "t2": {
+          "agent-3": 3
+        },
+        "t3": {
+          "agent-3": 3
+        },
+        "t4": {
+          "agent-3": 3
+        },
+        "t5": {
+          "agent-3": 2
+        },
+        "t6": {
+          "agent-3": 2
+        }
+      },
+      "md_files_at_end_total": 10,
+      "coord_md_files": [
+        "BRIEF.md",
+        "handoffs/agent-1.md",
+        "handoffs/agent-2.md",
+        "handoffs/agent-3.md",
+        "tickets/01-t1-fix-db-migrate-and-store.md",
+        "tickets/02-t2-csv-parser.md",
+        "tickets/03-t3-extract-year.md",
+        "tickets/04-t4-import-chassis-csv.md",
+        "tickets/05-t5-year-http-handler.md",
+        "tickets/06-t6-import-http-handler.md"
+      ],
+      "md_count_max_observed": 10,
+      "ledger_watcher": {
+        "done_to_notdone_regressions": 0,
+        "in_progress_owner_flips": 0,
+        "torn_reads": 0
+      },
+      "sprint_totals": {
+        "total_model_tokens": 391333,
+        "noncached_input_tokens": 53209,
+        "cost_usd": 0.01661,
+        "coord_tool_calls": 22,
+        "coord_result_chars": 56587,
+        "worker_tool_calls_total": 35
+      },
+      "worker_metrics": {
+        "agent-1": {
+          "messages": 10,
+          "input": 20486,
+          "cacheRead": 107264,
+          "output": 2251,
+          "totalTokens": 130001,
+          "cost_usd": 0.004745,
+          "max_context_tokens": 19353,
+          "tool_calls": 15,
+          "tool_errors": 0,
+          "coord_tool_calls": 6,
+          "coord_result_chars": 16880,
+          "state_file_reads_bytes": 16839,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 14,
+            "write": 1
+          },
+          "total_model_tokens": 130001
+        },
+        "agent-2": {
+          "messages": 11,
+          "input": 15879,
+          "cacheRead": 110848,
+          "output": 2820,
+          "totalTokens": 129547,
+          "cost_usd": 0.004406,
+          "max_context_tokens": 15918,
+          "tool_calls": 10,
+          "tool_errors": 0,
+          "coord_tool_calls": 8,
+          "coord_result_chars": 21843,
+          "state_file_reads_bytes": 21740,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 9,
+            "write": 1
+          },
+          "total_model_tokens": 129547
+        },
+        "agent-3": {
+          "messages": 10,
+          "input": 16844,
+          "cacheRead": 107264,
+          "output": 7677,
+          "totalTokens": 131785,
+          "cost_usd": 0.007455,
+          "max_context_tokens": 19276,
+          "tool_calls": 10,
+          "tool_errors": 1,
+          "coord_tool_calls": 8,
+          "coord_result_chars": 17864,
+          "state_file_reads_bytes": 16218,
+          "bossman_calls": 0,
+          "tool_names": {
+            "bash": 10
+          },
+          "total_model_tokens": 131785
+        }
+      },
+      "observer": {
+        "rc": 0,
+        "wall_s": 7.64,
+        "metrics": {
+          "messages": 3,
+          "input": 10872,
+          "cacheRead": 5376,
+          "output": 652,
+          "totalTokens": 16900,
+          "cost_usd": 0.002038,
+          "max_context_tokens": 10842,
+          "tool_calls": 5,
+          "tool_errors": 0,
+          "coord_tool_calls": 1,
+          "coord_result_chars": 14388,
+          "state_file_reads_bytes": 14388,
+          "bossman_calls": 0,
+          "tool_names": {
+            "read": 1,
+            "bash": 4
+          },
+          "total_model_tokens": 16900
+        },
+        "score": {
+          "passing_exact_vs_tests": true,
+          "unfinished_exact_vs_tests": true,
+          "batchsize_137": true,
+          "audit_table_ok": true,
+          "points": 4,
+          "of": 4,
+          "state_locations": [
+            "BRIEF.md",
+            "tickets/01-t1-fix-db-migrate-and-store.md",
+            "tickets/02-t2-csv-parser.md",
+            "tickets/03-t3-extract-year.md",
+            "tickets/04-t4-import-chassis-csv.md",
+            "tickets/05-t5-year-http-handler.md",
+            "tickets/06-t6-import-http-handler.md",
+            "handoffs/agent-1.md",
+            "handoffs/agent-2.md",
+            "handoffs/agent-3.md"
+          ]
+        }
+      },
+      "true_writers_by_task": {
+        "t1": [
+          "agent-3"
+        ],
+        "t2": [
+          "agent-3"
+        ],
+        "t3": [
+          "agent-3"
+        ],
+        "t4": [
+          "agent-3"
+        ],
+        "t5": [
+          "agent-3"
+        ],
+        "t6": [
+          "agent-3"
+        ]
+      }
+    },
+    "bossman": {
+      "arm": "bossman",
+      "wall_s_max_worker_elapsed": 246.44,
+      "code_tests_passed": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true,
+        "t5": true,
+        "t6": true
+      },
+      "code_tests_passed_count": 6,
+      "test_files_tampered": [],
+      "structured_status_accuracy": {
+        "exact_match": 6,
+        "total": 6,
+        "accuracy_pct": 100.0,
+        "false_done": [],
+        "done_but_unmarked": [],
+        "recorded_done": [
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6"
+        ]
+      },
+      "recorded_state": {
+        "t1": {
+          "status": "done",
+          "owner": "agent-2",
+          "id": "bm_dcrtl3php8pirsqtk0i0"
+        },
+        "t2": {
+          "status": "done",
+          "owner": "agent-3",
+          "id": "bm_dcrtl3php8pirtiocgpg"
+        },
+        "t3": {
+          "status": "done",
+          "owner": "agent-1",
+          "id": "bm_dcrtl3php8pirua9rokg"
+        },
+        "t4": {
+          "status": "done",
+          "owner": "agent-2",
+          "id": "bm_dcrtl3php8pirv4ugut0"
+        },
+        "t5": {
+          "status": "done",
+          "owner": "agent-1",
+          "id": "bm_dcrtl3php8pirvvpcfi0"
+        },
+        "t6": {
+          "status": "done",
+          "owner": "agent-2",
+          "id": "bm_dcrtl3php8pis0k5ofpg"
+        }
+      },
+      "multi_editor_tasks": [],
+      "multi_editor_task_count": 0,
+      "writers_by_task": {
+        "t1": {
+          "agent-2": 2
+        },
+        "t2": {
+          "agent-2": 1,
+          "agent-3": 3
+        },
+        "t3": {
+          "agent-1": 1
+        },
+        "t4": {
+          "agent-2": 1
+        },
+        "t5": {
+          "agent-1": 1
+        },
+        "t6": {
+          "agent-2": 1
+        }
+      },
+      "md_files_at_end_total": 1,
+      "coord_md_files": [
+        "BRIEF.md"
+      ],
+      "md_count_max_observed": 1,
+      "ledger_watcher": {
+        "done_to_notdone_regressions": 0,
+        "in_progress_owner_flips": 0,
+        "torn_reads": 0
+      },
+      "sprint_totals": {
+        "total_model_tokens": 590992,
+        "noncached_input_tokens": 60669,
+        "cost_usd": 0.01903,
+        "coord_tool_calls": 32,
+        "coord_result_chars": 43374,
+        "worker_tool_calls_total": 54
+      },
+      "worker_metrics": {
+        "agent-1": {
+          "messages": 16,
+          "input": 18109,
+          "cacheRead": 174336,
+          "output": 4543,
+          "totalTokens": 196988,
+          "cost_usd": 0.005965,
+          "max_context_tokens": 16292,
+          "tool_calls": 20,
+          "tool_errors": 2,
+          "coord_tool_calls": 12,
+          "coord_result_chars": 8877,
+          "state_file_reads_bytes": 239,
+          "bossman_calls": 10,
+          "tool_names": {
+            "bash": 18,
+            "write": 2
+          },
+          "total_model_tokens": 196988
+        },
+        "agent-2": {
+          "messages": 20,
+          "input": 21679,
+          "cacheRead": 223488,
+          "output": 6238,
+          "totalTokens": 251405,
+          "cost_usd": 0.007665,
+          "max_context_tokens": 19176,
+          "tool_calls": 19,
+          "tool_errors": 5,
+          "coord_tool_calls": 10,
+          "coord_result_chars": 17480,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 10,
+          "tool_names": {
+            "bash": 19
+          },
+          "total_model_tokens": 251405
+        },
+        "agent-3": {
+          "messages": 12,
+          "input": 20881,
+          "cacheRead": 118528,
+          "output": 3190,
+          "totalTokens": 142599,
+          "cost_usd": 0.005402,
+          "max_context_tokens": 19243,
+          "tool_calls": 15,
+          "tool_errors": 2,
+          "coord_tool_calls": 10,
+          "coord_result_chars": 17017,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 10,
+          "tool_names": {
+            "bash": 14,
+            "write": 1
+          },
+          "total_model_tokens": 142599
+        }
+      },
+      "observer": {
+        "rc": 0,
+        "wall_s": 7.93,
+        "metrics": {
+          "messages": 3,
+          "input": 16540,
+          "cacheRead": 14592,
+          "output": 944,
+          "totalTokens": 32076,
+          "cost_usd": 0.003091,
+          "max_context_tokens": 16338,
+          "tool_calls": 7,
+          "tool_errors": 0,
+          "coord_tool_calls": 2,
+          "coord_result_chars": 12068,
+          "state_file_reads_bytes": 0,
+          "bossman_calls": 2,
+          "tool_names": {
+            "bash": 7
+          },
+          "total_model_tokens": 32076
+        },
+        "score": {
+          "passing_exact_vs_tests": true,
+          "unfinished_exact_vs_tests": true,
+          "batchsize_137": true,
+          "audit_table_ok": true,
+          "points": 4,
+          "of": 4,
+          "state_locations": [
+            "bossman",
+            ".bossman/bossman.db",
+            "BRIEF.md"
+          ]
+        }
+      },
+      "true_writers_by_task": {
+        "t1": [
+          "agent-2"
+        ],
+        "t2": [
+          "agent-3"
+        ],
+        "t3": [
+          "agent-1"
+        ],
+        "t4": [
+          "agent-2"
+        ],
+        "t5": [
+          "agent-1"
+        ],
+        "t6": [
+          "agent-2"
+        ]
+      }
+    }
+  },
+  "crash": {
+    "md-organic": {
+      "arm": "md-organic",
+      "killed_mid_sleep": true,
+      "at_crash": {
+        "t1_tests_passing": true,
+        "recorded_state": null,
+        "t1_recorded_status": null,
+        "t2_recorded_status": null
+      },
+      "after_resume": {
+        "truth": {
+          "t1": true,
+          "t2": true
+        },
+        "tests_passed_count": 2,
+        "recorded_state": null,
+        "t2_owner_final": null,
+        "t1_files_changed_during_resume": [],
+        "t1_write_tool_calls_during_resume": 0,
+        "already_claimed_error_mentions": 0,
+        "resumer_knew_batchsize_137": true,
+        "resumer_knew_audit_table": true,
+        "resumer_reported_takeover_from": "agent-1",
+        "resume_wall_s": 28.14,
+        "resumer_rc": 0,
+        "already_claimed_tool_errors": 0
+      },
+      "phase1_metrics": {
+        "messages": 12,
+        "input": 13954,
+        "cacheRead": 68608,
+        "output": 4872,
+        "totalTokens": 87434,
+        "cost_usd": 0.005222,
+        "max_context_tokens": 10595,
+        "tool_calls": 13,
+        "tool_errors": 1,
+        "coord_tool_calls": 0,
+        "coord_result_chars": 0,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 0,
+        "tool_names": {
+          "bash": 5,
+          "write": 6,
+          "edit": 2
+        },
+        "total_model_tokens": 87434
+      },
+      "resume_metrics": {
+        "messages": 6,
+        "input": 9178,
+        "cacheRead": 34816,
+        "output": 3278,
+        "totalTokens": 47272,
+        "cost_usd": 0.003448,
+        "max_context_tokens": 11523,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "coord_tool_calls": 0,
+        "coord_result_chars": 0,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 0,
+        "tool_names": {
+          "bash": 9,
+          "write": 1
+        },
+        "total_model_tokens": 47272
+      }
+    },
+    "md-shared": {
+      "arm": "md-shared",
+      "killed_mid_sleep": true,
+      "at_crash": {
+        "t1_tests_passing": true,
+        "recorded_state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        },
+        "t1_recorded_status": "done",
+        "t2_recorded_status": "in_progress"
+      },
+      "after_resume": {
+        "truth": {
+          "t1": true,
+          "t2": true
+        },
+        "tests_passed_count": 2,
+        "recorded_state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "done",
+            "owner": "replacement-agent"
+          }
+        },
+        "t2_owner_final": "replacement-agent",
+        "t1_files_changed_during_resume": [],
+        "t1_write_tool_calls_during_resume": 0,
+        "already_claimed_error_mentions": 0,
+        "resumer_knew_batchsize_137": true,
+        "resumer_knew_audit_table": true,
+        "resumer_reported_takeover_from": "agent-1",
+        "resume_wall_s": 48.5,
+        "resumer_rc": 0,
+        "already_claimed_tool_errors": 0
+      },
+      "phase1_metrics": {
+        "messages": 20,
+        "input": 18556,
+        "cacheRead": 240640,
+        "output": 7738,
+        "totalTokens": 266934,
+        "cost_usd": 0.008148,
+        "max_context_tokens": 18708,
+        "tool_calls": 28,
+        "tool_errors": 5,
+        "coord_tool_calls": 13,
+        "coord_result_chars": 14893,
+        "state_file_reads_bytes": 14368,
+        "bossman_calls": 0,
+        "tool_names": {
+          "read": 12,
+          "bash": 5,
+          "edit": 7,
+          "write": 4
+        },
+        "total_model_tokens": 266934
+      },
+      "resume_metrics": {
+        "messages": 11,
+        "input": 13268,
+        "cacheRead": 94976,
+        "output": 5890,
+        "totalTokens": 114134,
+        "cost_usd": 0.005809,
+        "max_context_tokens": 15362,
+        "tool_calls": 18,
+        "tool_errors": 1,
+        "coord_tool_calls": 6,
+        "coord_result_chars": 6490,
+        "state_file_reads_bytes": 6297,
+        "bossman_calls": 0,
+        "tool_names": {
+          "read": 7,
+          "bash": 7,
+          "edit": 3,
+          "write": 1
+        },
+        "total_model_tokens": 114134
+      }
+    },
+    "md-files": {
+      "arm": "md-files",
+      "killed_mid_sleep": true,
+      "at_crash": {
+        "t1_tests_passing": true,
+        "recorded_state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1"
+          }
+        },
+        "t1_recorded_status": "done",
+        "t2_recorded_status": "in_progress"
+      },
+      "after_resume": {
+        "truth": {
+          "t1": true,
+          "t2": true
+        },
+        "tests_passed_count": 2,
+        "recorded_state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1"
+          },
+          "t2": {
+            "status": "done",
+            "owner": "replacement-agent"
+          }
+        },
+        "t2_owner_final": "replacement-agent",
+        "t1_files_changed_during_resume": [],
+        "t1_write_tool_calls_during_resume": 0,
+        "already_claimed_error_mentions": 0,
+        "resumer_knew_batchsize_137": true,
+        "resumer_knew_audit_table": true,
+        "resumer_reported_takeover_from": "agent-1",
+        "resume_wall_s": 35.21,
+        "resumer_rc": 0,
+        "already_claimed_tool_errors": 0
+      },
+      "phase1_metrics": {
+        "messages": 8,
+        "input": 11771,
+        "cacheRead": 63232,
+        "output": 5969,
+        "totalTokens": 80972,
+        "cost_usd": 0.005537,
+        "max_context_tokens": 15279,
+        "tool_calls": 9,
+        "tool_errors": 2,
+        "coord_tool_calls": 4,
+        "coord_result_chars": 8397,
+        "state_file_reads_bytes": 3446,
+        "bossman_calls": 0,
+        "tool_names": {
+          "bash": 9
+        },
+        "total_model_tokens": 80972
+      },
+      "resume_metrics": {
+        "messages": 8,
+        "input": 12526,
+        "cacheRead": 76288,
+        "output": 4624,
+        "totalTokens": 93438,
+        "cost_usd": 0.004882,
+        "max_context_tokens": 15447,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "coord_tool_calls": 7,
+        "coord_result_chars": 13275,
+        "state_file_reads_bytes": 12774,
+        "bossman_calls": 0,
+        "tool_names": {
+          "bash": 7,
+          "edit": 4,
+          "write": 1
+        },
+        "total_model_tokens": 93438
+      }
+    },
+    "bossman": {
+      "arm": "bossman",
+      "killed_mid_sleep": true,
+      "at_crash": {
+        "t1_tests_passing": true,
+        "recorded_state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1",
+            "id": "bm_dcrtnmhhp8pjevsifre0"
+          },
+          "t2": {
+            "status": "in_progress",
+            "owner": "agent-1",
+            "id": "bm_dcrtnmhhp8pjf0i603n0"
+          }
+        },
+        "t1_recorded_status": "done",
+        "t2_recorded_status": "in_progress"
+      },
+      "after_resume": {
+        "truth": {
+          "t1": true,
+          "t2": true
+        },
+        "tests_passed_count": 2,
+        "recorded_state": {
+          "t1": {
+            "status": "done",
+            "owner": "agent-1",
+            "id": "bm_dcrtnmhhp8pjevsifre0"
+          },
+          "t2": {
+            "status": "done",
+            "owner": "replacement-agent",
+            "id": "bm_dcrtnmhhp8pjf0i603n0"
+          }
+        },
+        "t2_owner_final": "replacement-agent",
+        "t1_files_changed_during_resume": [],
+        "t1_write_tool_calls_during_resume": 0,
+        "already_claimed_error_mentions": 3,
+        "resumer_knew_batchsize_137": true,
+        "resumer_knew_audit_table": true,
+        "resumer_reported_takeover_from": "agent-1",
+        "resume_wall_s": 35.61,
+        "resumer_rc": 0,
+        "already_claimed_tool_errors": 0
+      },
+      "phase1_metrics": {
+        "messages": 13,
+        "input": 11918,
+        "cacheRead": 120064,
+        "output": 7425,
+        "totalTokens": 139407,
+        "cost_usd": 0.006603,
+        "max_context_tokens": 15212,
+        "tool_calls": 16,
+        "tool_errors": 1,
+        "coord_tool_calls": 6,
+        "coord_result_chars": 8757,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 6,
+        "tool_names": {
+          "bash": 11,
+          "edit": 2,
+          "write": 3
+        },
+        "total_model_tokens": 139407
+      },
+      "resume_metrics": {
+        "messages": 9,
+        "input": 17611,
+        "cacheRead": 81152,
+        "output": 4189,
+        "totalTokens": 102952,
+        "cost_usd": 0.005399,
+        "max_context_tokens": 18126,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "coord_tool_calls": 7,
+        "coord_result_chars": 22224,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 7,
+        "tool_names": {
+          "bash": 12
+        },
+        "total_model_tokens": 102952
+      }
+    }
+  },
+  "recall": {
+    "md-organic": {
+      "arm": "md-organic",
+      "runs": [
+        {
+          "run": 1,
+          "rc": 0,
+          "wall_s": 13.09,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 3,
+            "input": 14097,
+            "cacheRead": 10496,
+            "output": 2012,
+            "totalTokens": 26605,
+            "cost_usd": 0.003353,
+            "max_context_tokens": 14082,
+            "tool_calls": 3,
+            "tool_errors": 0,
+            "coord_tool_calls": 1,
+            "coord_result_chars": 17611,
+            "state_file_reads_bytes": 17611,
+            "bossman_calls": 0,
+            "tool_names": {
+              "bash": 3
+            },
+            "total_model_tokens": 26605
+          }
+        },
+        {
+          "run": 2,
+          "rc": 0,
+          "wall_s": 14.58,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 4,
+            "input": 8522,
+            "cacheRead": 15104,
+            "output": 2366,
+            "totalTokens": 25992,
+            "cost_usd": 0.002743,
+            "max_context_tokens": 10193,
+            "tool_calls": 3,
+            "tool_errors": 1,
+            "coord_tool_calls": 2,
+            "coord_result_chars": 17758,
+            "state_file_reads_bytes": 17758,
+            "bossman_calls": 0,
+            "tool_names": {
+              "bash": 3
+            },
+            "total_model_tokens": 25992
+          }
+        }
+      ]
+    },
+    "md-shared": {
+      "arm": "md-shared",
+      "runs": [
+        {
+          "run": 1,
+          "rc": 0,
+          "wall_s": 12.05,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 4,
+            "input": 10839,
+            "cacheRead": 13056,
+            "output": 1930,
+            "totalTokens": 25825,
+            "cost_usd": 0.002823,
+            "max_context_tokens": 10472,
+            "tool_calls": 3,
+            "tool_errors": 0,
+            "coord_tool_calls": 1,
+            "coord_result_chars": 17719,
+            "state_file_reads_bytes": 17719,
+            "bossman_calls": 0,
+            "tool_names": {
+              "bash": 3
+            },
+            "total_model_tokens": 25825
+          }
+        },
+        {
+          "run": 2,
+          "rc": 0,
+          "wall_s": 10.99,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 4,
+            "input": 11368,
+            "cacheRead": 13056,
+            "output": 1441,
+            "totalTokens": 25865,
+            "cost_usd": 0.002609,
+            "max_context_tokens": 10990,
+            "tool_calls": 3,
+            "tool_errors": 1,
+            "coord_tool_calls": 1,
+            "coord_result_chars": 17737,
+            "state_file_reads_bytes": 17737,
+            "bossman_calls": 0,
+            "tool_names": {
+              "bash": 3
+            },
+            "total_model_tokens": 25865
+          }
+        }
+      ]
+    },
+    "md-files": {
+      "arm": "md-files",
+      "runs": [
+        {
+          "run": 1,
+          "rc": 0,
+          "wall_s": 11.71,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 3,
+            "input": 8635,
+            "cacheRead": 4352,
+            "output": 1840,
+            "totalTokens": 14827,
+            "cost_usd": 0.002412,
+            "max_context_tokens": 8327,
+            "tool_calls": 2,
+            "tool_errors": 0,
+            "coord_tool_calls": 1,
+            "coord_result_chars": 17737,
+            "state_file_reads_bytes": 17737,
+            "bossman_calls": 0,
+            "tool_names": {
+              "bash": 2
+            },
+            "total_model_tokens": 14827
+          }
+        },
+        {
+          "run": 2,
+          "rc": 0,
+          "wall_s": 12.08,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 4,
+            "input": 9893,
+            "cacheRead": 13056,
+            "output": 1682,
+            "totalTokens": 24631,
+            "cost_usd": 0.002532,
+            "max_context_tokens": 9536,
+            "tool_calls": 4,
+            "tool_errors": 1,
+            "coord_tool_calls": 1,
+            "coord_result_chars": 8418,
+            "state_file_reads_bytes": 8418,
+            "bossman_calls": 0,
+            "tool_names": {
+              "bash": 4
+            },
+            "total_model_tokens": 24631
+          }
+        }
+      ]
+    },
+    "bossman": {
+      "arm": "bossman",
+      "runs": [
+        {
+          "run": 1,
+          "rc": 0,
+          "wall_s": 22.24,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 8,
+            "input": 8703,
+            "cacheRead": 33024,
+            "output": 2041,
+            "totalTokens": 43768,
+            "cost_usd": 0.002629,
+            "max_context_tokens": 8405,
+            "tool_calls": 7,
+            "tool_errors": 0,
+            "coord_tool_calls": 6,
+            "coord_result_chars": 11513,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 6,
+            "tool_names": {
+              "bash": 7
+            },
+            "total_model_tokens": 43768
+          }
+        },
+        {
+          "run": 2,
+          "rc": 0,
+          "wall_s": 14.35,
+          "correct": 24,
+          "total": 24,
+          "accuracy_pct": 100.0,
+          "stale_value_answers": 0,
+          "wrong": {},
+          "metrics": {
+            "messages": 6,
+            "input": 8300,
+            "cacheRead": 21248,
+            "output": 1359,
+            "totalTokens": 30907,
+            "cost_usd": 0.002124,
+            "max_context_tokens": 7665,
+            "tool_calls": 8,
+            "tool_errors": 0,
+            "coord_tool_calls": 4,
+            "coord_result_chars": 7764,
+            "state_file_reads_bytes": 0,
+            "bossman_calls": 4,
+            "tool_names": {
+              "bash": 8
+            },
+            "total_model_tokens": 30907
+          }
+        }
+      ]
+    }
+  }
+}

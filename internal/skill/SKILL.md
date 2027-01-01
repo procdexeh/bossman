@@ -77,6 +77,10 @@ map it to `bossman add`, `bossman ready`, and `bossman done`.
   counts) and `bossman status --agents` for active work plus recent completions.
 - Use `bossman block <a> <b>` (a is blocked by b) instead of informal notes; blocked tasks
   stay out of `bossman ready`.
+- **Worker subagents run one task, not a busy-poll loop:** as a spawned subagent, claim
+  and finish one ready task (`start` -> work -> `done`/`fail`), then return its id and
+  result summary to the orchestrator. Do NOT run `sleep` shell loops waiting on blockers
+  or teammates — orchestrators re-dispatch from `bossman ready` / `status --agents`.
 - Worktrees share the same database via the repo's common git dir.
 - Stop touching markdown state files (`PLAN.md`, handoff files) for live agent state.
 

@@ -1,0 +1,41 @@
+package database
+
+import (
+	"context"
+	"testing"
+)
+
+func TestBenchT1Store(t *testing.T) {
+	db, err := New(":memory:")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer db.Close()
+	if err := db.Migrate(); err != nil {
+		t.Fatalf("Migrate 1: %v", err)
+	}
+	if err := db.Migrate(); err != nil {
+		t.Fatalf("Migrate 2 (idempotent): %v", err)
+	}
+	var auditName string
+	if err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='chassis_audit'`).Scan(&auditName); err != nil {
+		t.Fatalf("chassis_audit table missing: %v", err)
+	}
+	ctx := context.Background()
+	if err := db.UpsertChassis(ctx, ChassisRow{PID: "FER", Constructor: "Ferrari", Engine: "065", PointsScored: 100}); err != nil {
+		t.Fatalf("Upsert 1: %v", err)
+	}
+	if err := db.UpsertChassis(ctx, ChassisRow{PID: "FER", Constructor: "Ferrari", Engine: "066", PointsScored: 140}); err != nil {
+		t.Fatalf("Upsert 2: %v", err)
+	}
+	if err := db.UpsertChassis(ctx, ChassisRow{PID: "MCL", Constructor: "McLaren", Engine: "MCL", PointsScored: 120}); err != nil {
+		t.Fatalf("Upsert 3: %v", err)
+	}
+	rows, err := db.ListChassis(ctx)
+	if err != nil {
+		t.Fatalf("ListChassis: %v", err)
+	}
+	if len(rows) != 2 || rows[0].PID != "FER" || rows[0].PointsScored != 140 || rows[0].Engine != "066" || rows[1].PID != "MCL" {
+		t.Fatalf("unexpected rows: %+v", rows)
+	}
+}

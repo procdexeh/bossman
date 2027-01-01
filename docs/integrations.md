@@ -78,3 +78,12 @@ Track work and project knowledge with `bossman`; run `bossman prime` at session 
 
 `bossman prime` replaces ad hoc handoff files: it returns the active task, inbox,
 recent learnings, and a next-step hint in one token-bounded call.
+
+## Subagent lifecycle note (from coordination benchmarks)
+
+In parallel benchmarks, self-coordinating subagents told to keep working until all tasks
+finished spent large fractions of wall time and tokens in shell `sleep` polling loops.
+Prefer **orchestrator-dispatched, one-task-per-worker** runs: dispatcher assigns or lets a
+subagent claim one ready task, subagent runs `start` -> work -> `done`/`fail` and exits,
+and orchestrator re-dispatches from `bossman ready` / `bossman status --agents`. Reserve
+`start --force` for replacement agents recovering a dead owner's lease.

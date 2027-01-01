@@ -1,0 +1,23 @@
+package scraper
+
+import "testing"
+
+func TestBenchT3ExtractYear(t *testing.T) {
+	cases := map[string]string{
+		"https://en.wikipedia.org/wiki/2023_Brazilian_Grand_Prix":       "2023",
+		"https://en.wikipedia.org/wiki/1998_Italian_Grand_Prix/":        "1998",
+		"https://example.com/races/2025_Monaco_GP?oldformat=true&x=1":   "2025",
+		"https://example.com/seasons/2012/":                             "2012",
+	}
+	for u, want := range cases {
+		got, err := ExtractYear(u)
+		if err != nil || got != want {
+			t.Errorf("ExtractYear(%q) = %q, %v; want %q", u, got, err, want)
+		}
+	}
+	for _, bad := range []string{"https://example.com/about", "https://example.com/xyz_2023abc", "https://example.com/1890_old"} {
+		if _, err := ExtractYear(bad); err == nil {
+			t.Errorf("expected error for %q", bad)
+		}
+	}
+}

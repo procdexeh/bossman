@@ -1,0 +1,35 @@
+package scraper
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestBenchT2CSV(t *testing.T) {
+	if BatchSize != 137 {
+		t.Fatalf("BatchSize = %d, want 137", BatchSize)
+	}
+	// Header order shuffled, whitespace trimmed, lowercase pid normalized.
+	csv := "points, engine , constructor , pid \n 88 , 065 , Ferrari , fer \n\n 50 , RBPT , RedBull , rbr \n"
+	rows, err := ParseChassisCSV(strings.NewReader(csv))
+	if err != nil {
+		t.Fatalf("ParseChassisCSV err: %v", err)
+	}
+	if len(rows) != 2 || rows[0].PID != "FER" || rows[0].Points != 88 || rows[0].Engine != "065" || rows[1].PID != "RBR" {
+		t.Fatalf("unexpected rows: %+v", rows)
+	}
+	// Too many rows (> BatchSize) rejected.
+	var sb strings.Builder
+	sb.WriteString("pid,constructor,engine,points\n")
+	for i := 0; i < BatchSize+1; i++ {
+		fmt.Fprintf(&sb, "P%d,C,E,1\n", i)
+	}
+	if _, err := ParseChassisCSV(strings.NewReader(sb.String())); err == nil {
+		t.Fatal("expected error for > BatchSize rows")
+	}
+	// Negative points rejected.
+	if _, err := ParseChassisCSV(strings.NewReader("pid,constructor,engine,points\nX,Y,Z,-1\n")); err == nil {
+		t.Fatal("expected error for negative points")
+	}
+}
