@@ -35,6 +35,9 @@ type app struct {
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
 		fmt.Fprintf(os.Stderr, "bossman: %v\n", err)
 		os.Exit(1)
 	}
@@ -216,6 +219,10 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 			pos = append(pos, args[i+1:]...)
 			break
 		}
+		if a == "--help" || a == "-h" {
+			printFlagSetUsage(os.Stdout, fs)
+			return nil, flag.ErrHelp
+		}
 		if len(a) > 1 && a[0] == '-' && a != "-" {
 			name := strings.TrimLeft(a, "-")
 			if idx := strings.IndexByte(name, '='); idx >= 0 {
@@ -249,6 +256,17 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 		return nil, err
 	}
 	return pos, nil
+}
+
+func printFlagSetUsage(w io.Writer, fs *flag.FlagSet) {
+	fmt.Fprintf(w, "Usage: bossman %s [flags] [args]\n\nFlags (global --json also supported):\n", fs.Name())
+	fs.VisitAll(func(f *flag.Flag) {
+		label := "  --" + f.Name
+		if _, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok {
+			label += " <val>"
+		}
+		fmt.Fprintf(w, "  %-28s %s (default %s)\n", label, f.Usage, f.DefValue)
+	})
 }
 
 func newFlagSet(name string) *flag.FlagSet {
