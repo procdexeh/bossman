@@ -1,3 +1,2 @@
-.opencode/
-bossman
-bossman.db
+/bossman
+.bossman/*.db*

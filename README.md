@@ -1,72 +1,24 @@
-# BOSSMAN
+# Bossman
 
-task management for clankers 🤖 and the mandem who supervise them innit
+Project-local SQLite issue tracker + knowledge index for coding agents.
 
-## what is this
+Status: pre-pivot scaffolding. The schema v2, CLI, and skill described in
+[docs/pivot-plan.md](docs/pivot-plan.md) are not built yet. No `bossman` commands exist yet.
 
-three ways to chat to a sqlite database yeah:
+Existing internals retained for the pivot:
 
-| mode | who runs it |
-|------|-------------|
-| `bossman add "ting"` | you boss |
-| `bossman mcp` | your clanker |
-| `bossman serve` | you (if you're feeling fancy) |
+- `internal/db` - SQLite task layer (schema v1)
+- `internal/tools` - task/blocker tool registry
+- `internal/mcp` - hand-rolled stdio MCP server targeting spec `2025-03-26` (rewrite in phase 5)
 
-```
-MANDEM       CLANKER        DASHBOARD
-   |            |               |
-   +------------+---------------+
-                |
-                v
-          ~/.bossman/
-          bossman.db
-```
+Storage target: `<repo>/.bossman/bossman.db` (gitignored, shared across worktrees),
+`BOSSMAN_DB` override, and `~/.bossman/global.db` for `--global` memories.
 
-## install
+See [docs/architecture.md](docs/architecture.md) for current internals.
+
+## Build
 
 ```sh
-go install github.com/procdexeh/bossman@latest
+go build ./...
+go test ./...
 ```
-
-## usage
-
-```sh
-# get it out your head brev
-bossman add "fix the ting"
-
-# see the damage
-bossman list
-
-# job done
-bossman done task_abc123
-```
-
-## for the clankers
-
-drop this in your claude/cursor config:
-
-```json
-{
-  "mcpServers": {
-    "bossman": {
-      "command": "bossman",
-      "args": ["mcp"]
-    }
-  }
-}
-```
-
-now your clanker manages tasks. big man ting.
-
-## philosophy
-
-- sqlite is enough
-- one binary is enough  
-- you are enough
-
-## status
-
-works on my machine. no refunds brev.
-
----
-
