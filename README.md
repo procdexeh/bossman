@@ -1,106 +1,249 @@
 # Bossman
 
-Bossman is a project-local SQLite issue tracker and FTS5 knowledge/memory index for
-coding agents. SQLite is the source of truth: agents coordinate tasks, leases, notes,
-and learnings through a small CLI instead of racing on markdown files. It is CLI-first
-with an optional bundled skill that tells agents when to use it; an MCP bridge and
-web UI are deferred (see [docs/pivot-plan.md](docs/pivot-plan.md), Phase 5).
+A local SQLite issue tracker and full-text memory index for coding agents.
 
-## Storage
+Bossman gives agents one shared, queryable place for tasks, dependencies, claims
+(leases), progress events, and project learnings — instead of scattering state
+across `PLAN.md` checklists, `.opencode/` plans, and throwaway handoff files. It is
+a single Go binary, CLI-first, with a bundled agent skill and optional Claude Code
+hooks. SQLite is the source of truth.
 
-- Working DB: `<repo>/.bossman/bossman.db`, gitignored via `.bossman/*.db*`. Resolved
-  from the git common dir (`git rev-parse --git-common-dir`), so parallel worktrees
-  share one ledger.
-- Override: `BOSSMAN_DB`.
-- Global memories: `~/.bossman/global.db` (`--global` on `remember`, `recall`, `search`).
-- Never commit the SQLite DB. `bossman export` writes committable
-  `.bossman/export/{issues,memories}.jsonl`; `bossman import` reads them back along
-  with existing markdown files.
-- Claude Code hooks: `bossman init` writes `.bossman/{session-start,post-tool,stop}.sh`
-  and `.bossman/hooks.json`, merging `SessionStart`, `PostToolUse`, `Stop`, and
-  `SubagentStop` hooks into `.claude/settings.json` (`--no-hooks` opts out).
-  `session-start.sh` runs `exec bossman prime --hook-json`; plain-text hooks can use
-  `bossman prime --compact`.
+## Give it to your agent
 
-See [docs/architecture.md](docs/architecture.md) for internals and
-[docs/integrations.md](docs/integrations.md) for skill, hook, and subagent patterns.
+Open your coding agent in **your project's folder** (not this repo) and paste:
 
-## Build
+```text
+Set up and start using bossman (https://github.com/procdexeh/bossman) in this project.
+
+bossman is a local SQLite issue tracker and memory index for coding agents. It runs
+locally with no server or daemon; its database lives in .bossman/bossman.db (gitignored).
+
+1. Build and install the CLI onto my PATH:
+   - Work in a temporary directory outside this project: git clone --depth 1 https://github.com/procdexeh/bossman.git
+   - Build with `go build -o bossman-bin ./cmd/bossman` inside that clone (requires Go 1.25+).
+   - Put `bossman-bin` on my PATH as `bossman` (for example install to ~/.local/bin/bossman,
+     creating ~/.local/bin if needed). Check `command -v bossman` resolves it on PATH in a
+     normal shell; if that directory is not on PATH, tell me the exact line to add to my shell profile.
+   - Clean up the temporary clone when done. Do not clone bossman into this project.
+
+2. Initialize in THIS project's root directory:
+   - Run `bossman init` (this creates .bossman/, adds `.bossman/*.db*` to .gitignore, installs
+     the skill to .agents/skills/bossman/ and .claude/skills/bossman/, adds one pointer line
+     to AGENTS.md, and sets up Claude Code hooks in .claude/settings.json).
+   - If you are not using Claude Code (or I tell you not to modify .claude/settings.json),
+     run `bossman init --no-hooks` instead, then manually install `.agents/skills/bossman`
+     for your harness and run `bossman prime --compact` at session start.
+
+3. Verify:
+   - Run `bossman prime --compact` and confirm it exits 0.
+   - Confirm you can read the installed skill file `.agents/skills/bossman/SKILL.md`.
+
+4. Tell me in a few sentences:
+   - That bossman is set up and how you will use it.
+   - The daily loop: `bossman prime` -> `bossman ready`/`next` -> `bossman start <id>` ->
+     work -> `bossman done <id> --verify "<test cmd>" --learn "..."`.
+   - That you will never run sqlite3 against its DB and will not keep task state in markdown TODOs.
+
+Safety rules: do not commit anything to my project without asking me. Do not read or edit
+.env files or secrets. Never edit `.bossman/bossman.db` directly with sqlite3 or scripts.
+```
+
+Prefer to do it yourself? The manual steps are 4 commands:
 
 ```sh
-go build -o bossman ./cmd/bossman
-# or
-go install ./cmd/bossman
+git clone https://github.com/procdexeh/bossman.git
+cd bossman
+mkdir -p "$HOME/.local/bin"
+go build -o "$HOME/.local/bin/bossman" ./cmd/bossman   # make sure ~/.local/bin is on your PATH
+cd /path/to/your/project
+bossman init
 ```
+
+### Optional: paste into `AGENTS.md` or `CLAUDE.md`
+
+`bossman init` already adds one pointer line to `AGENTS.md` and installs the skill.
+If you want a slightly fuller rule block for a harness that reads `AGENTS.md`/`CLAUDE.md`:
+
+```markdown
+This project tracks tasks and durable agent knowledge with `bossman` (CLI).
+
+- Start sessions with `bossman prime --compact`; use `bossman ready` / `bossman next` to find work.
+- Claim before editing code with `bossman start <id> --agent <id>`; never work unclaimed tasks.
+- Close with `bossman done <id> --verify "<test command>" --learn "<durable takeaway>"`, or `bossman release <id>` if dropping work.
+- Store project decisions/facts with `bossman remember` and search before re-reading docs with `bossman recall "query"`.
+- Never use sqlite3 on `.bossman/bossman.db`, and never track live task status in markdown TODO or handoff files.
+```
+
+## What you can do with it
+
+- **Coordinate parallel subagents without racing on files.**
+  `bossman start <id>` is an atomic claim with a lease (`--lease 30m`) in SQLite. Two
+  processes cannot claim the same task; `bossman block <a> <b>` keeps `a` out of
+  `bossman ready` until `b` is done. Git worktrees share one ledger via
+  `git rev-parse --git-common-dir`, so agents in separate worktrees see the same board.
+  A dead owner's lease can be reclaimed (`--force`) or handed back (`release`).
+- **Survive context compaction and session restarts.**
+  Tasks, `note` progress events, and memories live outside the model context. Run
+  `bossman prime` (or `bossman prime --compact`, ~220 tokens) at session start or after
+  compaction to reload active tasks, ready work, and recent learnings in one call.
+- **Keep project memory queryable and retire stale facts.**
+  `bossman remember "..." --kind decision --tag auth` dedupes by content hash.
+  `bossman recall "..."` returns top-K FTS5 BM25 snippets (weighted toward tags and
+  source) with superseded facts hidden via `--supersedes <old-id>`. `--global` stores
+  cross-project memories in `~/.bossman/global.db`.
+- **Have machine-checked status, not unchecked `- [x]` boxes.**
+  `bossman done <id> --verify "go test ./..."` runs the command before closing and
+  refuses to mark `done` if it fails. Verified tasks show `verified=true` in `done`,
+  `show`, `list`, and `status`.
+- **Observe a whole agent fleet in one command.**
+  `bossman status --agents` shows counts, active owners, stale leases, files touched,
+  and recent completions grouped by owner.
+
+## When NOT to use it
+
+Honest trade-offs (informed by our own [benchmarks](benchmarks/RESULTS.md) and
+[hook results](benchmarks/HOOKS_RESULTS.md)):
+
+- **One agent doing a few small tasks in a single session.** A `TODO.md` is simpler
+  and cheaper: in our 4-task solo runs, per-ticket markdown took ~24s and ~37k tokens
+  vs ~60–90s and ~120–200k tokens with per-task CLI calls. Bossman pays off when
+  **multiple agents** or **multiple sessions** coordinate.
+- **Disciplined per-ticket markdown already working for you.** One file per ticket
+  (`tickets/01.md` with `Status`/`Owner`/`Blocked by`) matched bossman on write-back
+  accuracy on clean disjoint tasks. Don't migrate for its own sake.
+- **You want task state in git PR diffs and cross-machine merge sync.** The working
+  DB is local and gitignored. `bossman export` writes JSONL you *can* commit, but it
+  is an interchange view, not a git-style multi-writer merge system (Beads uses Dolt
+  for that; bossman intentionally stays a single-machine local ledger).
+- **You can't commit to one source of truth.** Running bossman *alongside* agents
+  editing `PLAN.md` for the same tasks causes drift. Use bossman for live run-state
+  and keep markdown for human-authored durable docs (`AGENTS.md`, design docs).
+- **MCP-only or web-dashboard-first setups.** There is no MCP server or web UI today
+  (deferred; see [docs/pivot-plan.md](docs/pivot-plan.md) Phase 5). Claude Code hooks
+  are supported out of the box; other harnesses use the skill + `prime` + their own hooks.
+
+## The agent workflow loop
+
+```sh
+# Lead / orchestrator sets up a small DAG once:
+id1=$(bossman add "Fix auth refresh rotation" --label auth --json | jq -r .id)
+id2=$(bossman add "Add refresh regression tests" --blocked-by "$id1" --label auth --json | jq -r .id)
+
+# Worker session (or subagent):
+bossman prime --compact
+bossman ready
+bossman start "$id1" --agent worker-1          # atomic claim; prints task + context memories
+# ... write code ...
+bossman note "$id1" "Root cause isolated; verifying fix"   # progress note + lease refresh
+bossman done "$id1" --verify "go test ./..." --result "Rotation fixed" --learn "Refresh tokens are single-use"
+# Output includes `Next ready:` — newly unblocked tasks like id2, no extra query needed.
+
+# Inspect learnings later:
+bossman recall "refresh token" --limit 5
+bossman status --agents
+```
+
+For subagents, give each one a distinct `--agent` id (or set `BOSSMAN_AGENT`) and have
+it claim **one** ready task, close or release it, and report back — avoid letting
+subagents sit in `sleep` polling loops. More orchestration recipes and tracker-adapter
+mappings for skills like `to-tickets` are in [docs/integrations.md](docs/integrations.md).
+
+## Storage and files on disk
+
+- **Working DB:** `<repo>/.bossman/bossman.db` (WAL mode), gitignored via `.bossman/*.db*`.
+  Shared across git worktrees because resolution follows the common git dir.
+- **Override:** set `BOSSMAN_DB=/path/to/db` to point anywhere explicitly.
+- **Global memories:** `--global` on `remember`/`recall`/`search` uses `~/.bossman/global.db`.
+- **Git-committable export:** `bossman export` writes `.bossman/export/{issues,memories}.jsonl`
+  (the DB itself must never be committed). `bossman import` loads JSONL exports back and
+  can ingest markdown files (`GLOSSARY.md`, `docs/adr/*.md`, `PLAN.md`, handoffs) once with
+  content-hash dedupe.
+- **Schema upgrades:** migrations run automatically via `PRAGMA user_version` (currently
+  version 4, including `verified` columns and the `files` telemetry table). Before
+  downgrading to an older binary on a database with live work, run `bossman export` first.
+
+## What `bossman init` changes in your repo
+
+Run inside a project root:
+
+- Creates `.bossman/` (and the SQLite DB) and ensures `.bossman/*.db*` is in `.gitignore`.
+- Installs the skill + command reference to `.agents/skills/bossman/` and
+  `.claude/skills/bossman/`.
+- Appends one pointer line to `AGENTS.md` if not already present.
+- Unless `--no-hooks` is passed, writes executable scripts in `.bossman/` and merges four
+  hook groups into `.claude/settings.json` **idempotently** (preserving existing settings
+  and hooks): `SessionStart`, `PostToolUse` (`Edit|Write|MultiEdit|NotebookEdit|Bash`),
+  `Stop`, and `SubagentStop`. A standalone template is also saved to `.bossman/hooks.json`.
+
+### Claude Code hooks & verified completion
+
+With hooks installed in Claude Code:
+
+- **`SessionStart`** injects `bossman prime --compact` wrapped in Claude Code's
+  `hookSpecificOutput.additionalContext` JSON envelope (compact, stable brief).
+- **`PostToolUse`** calls `bossman hook post-tool`, which records touched files into
+  the `files` table on the agent's active task — with **zero model tokens** and no
+  context output. It attributes files by matching task specs and never guesses when
+  multiple active claims make ownership ambiguous.
+- **`Stop` / `SubagentStop`** call `bossman hook stop`, which blocks finishing up to
+  **2 times per task** while that agent still holds `in_progress` claims, prompting
+  it to close (`done`), `fail`, or `release` first. Claude Code's own continuation cap
+  is an extra backstop.
+- **Fail-open design:** malformed input, irrelevant tools, missing DBs, and DB errors
+  exit 0 silently. Hooks never disrupt a session and never create a `.bossman` DB in
+  non-bossman projects.
 
 ## Commands
 
-Every command supports `--json`; `remember`, `recall`, and `search` support `--global`.
+All commands support `--json`. IDs accept unique prefixes (e.g. first 8 chars).
+Set `BOSSMAN_AGENT` or pass `--agent <id>` to identify workers.
 
-| Command | Purpose |
+| Command | Description |
 |---|---|
-| `init [--no-hooks]` | Create `.bossman/`, gitignore entry, install skill, hook scripts + `.bossman/hooks.json`, and merge hooks into `.claude/settings.json` (`--no-hooks` skips settings merge) |
-| `prime [--compact] [--hook-json] [--max-memories N] [--max-memory-chars C] [--max-tokens N] [--agent id]` | One-call session start: counts, active, ready, recent memories, hint; `--compact` deterministic brief; `--hook-json` Claude Code SessionStart JSON |
-| `add "title" [--body --parent --blocked-by --kind --label --priority]` | Create a task |
-| `list [--status --label --mine] [--limit 50] [--all] [--full]` | List tasks; capped at 50, compact JSON omits `body` unless `--full` |
-| `show <id>` | Show one task and its context |
-| `ready [--limit 50] [--all] [--full]` | Open, unblocked tasks, ordered; same compact/limit flags as `list` |
-| `next [--agent]` | Best next task (ready, then mine) |
-| `start <id> [--lease 30m] [--agent] [--force]` | Atomic claim; prints context (with title/body identifier expansion for memory recall); `--force` takes over an unexpired lease from a dead owner |
-| `release <id> [--agent]` | Return an `in_progress` task to the open pool |
-| `note <id> "text"` | Append a progress note; terse one-line ack (`--json`: `task_id`, `event_id`, `lease_until`) |
-| `done <id> [--verify "<cmd>"] [--verify-timeout 2m] [--unverified] [--result ...] [--learn ...]` | Close a task; `--verify` runs a command and refuses non-zero exits unless `--unverified`, recording `verified`; `--learn` writes a memory; returns up to 5 `next_ready` tasks |
-| `fail <id> [--reason ...]` | Mark a task failed |
-| `block <a> <b>` | `a` is blocked by `b` |
-| `unblock <a> <b>` | Remove a `blocks` edge |
-| `link <a> <b>` | Relate two tasks |
-| `remember "text" [--kind --tag --source --global --supersedes]` | Store a memory (deduped by content hash) |
-| `recall ["query"] [--all] [--limit --kind --tag --global]` | FTS5 snippet search over memories weighted toward tags/source; `--all` or empty query lists non-superseded memories with full content |
-| `search "query" [--limit --global]` | FTS5 search over tasks and memories |
-| `status [--agents]` | Counts, in-progress work, stale leases, and recent completions; `--agents` groups owners across active and recently completed tasks |
-| `export` | Write `.bossman/export/{issues,memories}.jsonl` |
-| `import [paths...]` | Ingest JSONL and markdown files (content-hash deduped) |
-| `hook post-tool` | Claude Code PostToolUse hook: auto-record touched `files` on the active claimed task (fail-open, silent) |
-| `hook stop` | Claude Code Stop/SubagentStop close-guard: block stop up to 2 times while `in_progress` claims remain (fail-open, silent) |
+| `init [--no-hooks]` | Create DB, gitignore rule, skill, `AGENTS.md` pointer, and (by default) Claude Code hooks |
+| `prime [--compact] [--hook-json] [--max-tokens N] [--max-memories N] [--max-memory-chars C]` | Session-start brief: counts, active tasks, ready tasks, recent memories, hint |
+| `add "title" [--body s] [--parent id] [--blocked-by id,id] [--kind k] [--label l] [--priority 1-5]` | Create a task (`kind`: `issue`, `spec`, `map`, `ticket`, `milestone`) |
+| `list [--status s] [--label l] [--mine] [--limit N] [--all] [--full]` | List tasks; default limit 50, compact output omits `body` unless `--full` |
+| `show <id> [<id>...]` | Task detail: body, blockers, children, touched files, last events (batch ids supported) |
+| `ready [--limit N] [--all] [--full]` | Open tasks with no unfinished blockers, priority order |
+| `next [--agent id]` | Your active in-progress task, else best ready task |
+| `start <id> [--lease 30m] [--agent id] [--force]` | Atomic claim; prints context (parents, siblings, related memories). `--force` takes over a dead owner's lease |
+| `release <id> [--agent id]` | Return an `in_progress` task to the open pool |
+| `note <id> "text" [--agent id]` | Append a progress note (extends lease while in progress); terse output |
+| `done <id> [--result s] [--learn s] [--verify cmd] [--verify-timeout 2m] [--unverified]` | Close task, optionally verify + write a `learning` memory; returns `next_ready` |
+| `fail <id> [--reason s]` | Mark task failed with reason event |
+| `block <a> <b>` / `unblock <a> <b>` / `link <a> <b>` | `block a b` = `a` blocked by `b`; `link` adds a `relates` edge |
+| `remember "text" [--kind k] [--tag t] [--source s] [--supersedes id] [--global]` | Store deduped memory (`kind`: `fact`, `decision`, `learning`, `glossary`, `adr`, `handoff`) |
+| `recall ["query"] [--limit N] [--kind k] [--tag t] [--all] [--global]` | Weighted FTS5 snippets; `--all` or empty query lists non-superseded memories with full content |
+| `search "query" [--limit N] [--global]` | Tokenized keyword match over tasks + FTS5 recall over memories |
+| `status [--agents]` | Status counts, active tasks with leases/recent files, recent completions grouped by owner |
+| `export` / `import [paths...]` | Write committable JSONL / ingest JSONL and markdown files |
+| `hook post-tool` / `hook stop` | Hook entrypoints reading Claude Code JSON on stdin (used by scripts installed by `init`) |
 
-## Claude Code hooks & verified completion
+Run `bossman --help` or `bossman <command> --help` for exact flags.
 
-`bossman init` writes `.bossman/{session-start,post-tool,stop}.sh` (0755) and
-`.bossman/hooks.json`, then idempotently merges these groups into
-`.claude/settings.json` while preserving existing settings/hooks: `SessionStart`
-(→ `bossman prime --hook-json`), `PostToolUse` matcher `Edit|Write|MultiEdit|NotebookEdit|Bash`
-(→ `bossman hook post-tool`), and `Stop` + `SubagentStop` (→ `bossman hook stop`).
-Pass `init --no-hooks` to opt out of touching `.claude/settings.json` (template still
-written for manual setup). Hooks are fail-open: malformed input, irrelevant tools, DB
-errors, and missing project DBs exit 0 with no output and never create a `.bossman`
-dir in non-bossman projects.
+## Benchmarks and design notes
 
-`PostToolUse` records touched files into the `files` table for the active claimed task
-(owner priority `agent_id` → `BOSSMAN_AGENT` → `session_id` → `default`, falling back
-to the sole active task; bash heredoc/redirect/tee/write_text/sed -i targets are
-extracted conservatively) without spending model tokens. `Stop`/`SubagentStop` block
-exit while the agent holds unclosed `in_progress` claims, capped at 2 blocks per task
-(Claude Code's own 8-continuation cap plus `stop_hook_active` are extra backstops).
+We benchmarked bossman against shared markdown ledgers, per-ticket markdown files, and
+free-form "random md files" using concurrent DeepSeek agents on real local repos,
+including real `SIGKILL` crashes:
 
-`done --verify "<cmd>"` runs the command in the repo dir before closing: exit 0 sets
-`verified=1`/`verify_cmd`, non-zero leaves the task `in_progress` with a `verify
-failed` note (force close with `--unverified`). `verified` appears in `done`, `status`,
-`show`, and compact `list`. Schema upgrades to `PRAGMA user_version=4` automatically;
-`memories_fts` is only rebuilt when migrating from pre-v3 layouts (v3→v4 keeps rows,
-no duplicates).
+- Atomic `start` prevented duplicate implementations where free-form markdown had
+  multiple agents rewriting the same files; `start --force` cut dead-owner takeover
+  tokens by ~87% vs prompt-only agents doing DB workarounds.
+- On small solo tasks, per-ticket markdown was faster and cheaper than CLI round trips.
+- Full methodology, numbers, caveats, and sources:
+  - [benchmarks/RESULTS.md](benchmarks/RESULTS.md) — markdown vs bossman across rounds
+  - [benchmarks/HOOKS_RESULTS.md](benchmarks/HOOKS_RESULTS.md) — hook telemetry & `--verify`
+  - [docs/improvement-research.md](docs/improvement-research.md) — skill/storage/language research
+  - [docs/architecture.md](docs/architecture.md) and [docs/pivot-plan.md](docs/pivot-plan.md)
 
-## Quickstart
+## Develop
+
+Requires Go 1.25+ (pure Go SQLite via `modernc.org/sqlite` — no CGO needed to build).
 
 ```sh
-bossman init
-bossman add "Fix session expiry on refresh" --kind ticket --label auth
-bossman next
-bossman start bm_abc123 --lease 30m
-bossman note bm_abc123 "Reproduced; refresh token reused after rotation"
-bossman done bm_abc123 --result "Fixed rotation race" --learn "Refresh tokens are single-use; detect reuse"
-bossman remember "Auth sessions live in cookies; tokens are single-use" --kind fact --tag auth
-bossman recall "auth token rotation"
+go build ./...
+go vet ./...
+go test ./...
 ```
-
-Not in the MVP: the MCP server and HTTP dashboard are intentionally deferred; see
-[docs/pivot-plan.md](docs/pivot-plan.md) Phase 5.
