@@ -372,17 +372,22 @@ func (a *app) cmdInit(args []string) error {
 		return err
 	}
 
-	skillPaths := []string{
-		filepath.Join(projectDir, ".agents", "skills", "bossman", "SKILL.md"),
-		filepath.Join(projectDir, ".claude", "skills", "bossman", "SKILL.md"),
+	skillDirs := []string{
+		filepath.Join(projectDir, ".agents", "skills", "bossman"),
+		filepath.Join(projectDir, ".claude", "skills", "bossman"),
 	}
-	for _, p := range skillPaths {
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	var skillPaths []string
+	for _, dir := range skillDirs {
+		if err := os.MkdirAll(filepath.Join(dir, "references"), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(p, []byte(skill.Content), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(skill.Content), 0o644); err != nil {
 			return err
 		}
+		if err := os.WriteFile(filepath.Join(dir, "references", "commands.md"), []byte(skill.CommandsRef), 0o644); err != nil {
+			return err
+		}
+		skillPaths = append(skillPaths, filepath.Join(dir, "SKILL.md"), filepath.Join(dir, "references", "commands.md"))
 	}
 
 	agentsPath := filepath.Join(cwd, "AGENTS.md")

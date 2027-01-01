@@ -21,6 +21,9 @@ import (
 // milliseconds keep timestamps lexicographically sortable.
 const TimeLayout = "2006-01-02T15:04:05.000Z07:00"
 
+// schemaVersion is tracked via SQLite PRAGMA user_version so warm opens skip DDL.
+const schemaVersion = 2
+
 const Schema = `
 CREATE TABLE IF NOT EXISTS tasks (
     id          TEXT PRIMARY KEY,
@@ -99,9 +102,33 @@ func Open(path string) (*sqlx.DB, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	conn.SetMaxOpenConns(1)
-	if _, err := conn.ExecContext(context.Background(), Schema); err != nil {
+	ctx := context.Background()
+	var version int
+	if err := conn.GetContext(ctx, &version, "PRAGMA user_version"); err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("init schema: %w", err)
+		return nil, fmt.Errorf("read schema version: %w", err)
+	}
+	if version < schemaVersion {
+		// BEGIN IMMEDIATE (via _txlock=immediate) only on first open / migration, so
+		// warm read-only commands never acquire a write lock for no-op DDL.
+		tx, err := conn.BeginTxx(ctx, nil)
+		if err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("begin schema init: %w", err)
+		}
+		defer tx.Rollback()
+		if _, err := tx.ExecContext(ctx, Schema); err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("init schema: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("set schema version: %w", err)
+		}
+		if err := tx.Commit(); err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("commit schema init: %w", err)
+		}
 	}
 	return conn, nil
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"procdexeh/bossman/internal/skill"
 	"strings"
 	"testing"
 	"time"
@@ -411,5 +412,29 @@ func TestDefaultImportFromSubdirAfterExport(t *testing.T) {
 	}
 	if got.Title != "repo task" || got.Status != "in_progress" || got.Owner != "alice" {
 		t.Errorf("imported task = %+v", got)
+	}
+}
+
+func TestInitInstallsProgressiveDisclosureSkill(t *testing.T) {
+	t.Setenv("BOSSMAN_DB", "")
+	repoDir := t.TempDir()
+	t.Chdir(repoDir)
+	if out, err := exec.Command("git", "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git init unavailable: %v (%s)", err, out)
+	}
+	if _, err := captureStdout(t, func() error { return (&app{}).cmdInit(nil) }); err != nil {
+		t.Fatalf("cmdInit: %v", err)
+	}
+	for _, dir := range []string{".agents", ".claude"} {
+		skillPath := filepath.Join(repoDir, dir, "skills", "bossman", "SKILL.md")
+		refPath := filepath.Join(repoDir, dir, "skills", "bossman", "references", "commands.md")
+		b1, err := os.ReadFile(skillPath)
+		if err != nil || string(b1) != skill.Content {
+			t.Fatalf("installed SKILL.md mismatch at %s: err=%v", skillPath, err)
+		}
+		b2, err := os.ReadFile(refPath)
+		if err != nil || string(b2) != skill.CommandsRef {
+			t.Fatalf("installed reference mismatch at %s: err=%v", refPath, err)
+		}
 	}
 }

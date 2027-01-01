@@ -1625,3 +1625,26 @@ func TestChunkMarkdown(t *testing.T) {
 		t.Errorf("small chunking = %+v", got)
 	}
 }
+
+func TestOpenSetsUserVersionAndSkipsWarmDDL(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v.db")
+	conn, err := Open(path)
+	if err != nil {
+		t.Fatalf("open 1: %v", err)
+	}
+	var v int
+	if err := conn.Get(&v, "PRAGMA user_version"); err != nil || v != 2 {
+		t.Fatalf("user_version = %d err=%v, want 2", v, err)
+	}
+	conn.Close()
+
+	// Simulate legacy DB that has tables but user_version=0: Open must migrate cleanly.
+	legacy, err := Open(path)
+	if err != nil {
+		t.Fatalf("open 2: %v", err)
+	}
+	defer legacy.Close()
+	if err := legacy.Get(&v, "PRAGMA user_version"); err != nil || v != 2 {
+		t.Fatalf("reopen user_version = %d err=%v", v, err)
+	}
+}

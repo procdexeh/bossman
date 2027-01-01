@@ -89,10 +89,12 @@ per-owner active/done summaries.
 
 ## Skill embedding
 
-- `internal/skill/SKILL.md` is embedded with `go:embed` (mirrored at
-  `skills/bossman/SKILL.md` for discoverability).
-- `bossman init` installs it to `.agents/skills/bossman/SKILL.md` and
-  `.claude/skills/bossman/SKILL.md`, and writes `.bossman/session-start.sh` running
+- `internal/skill/SKILL.md` (~450-token lean lifecycle core) and
+  `internal/skill/references/commands.md` (one-level progressive-disclosure reference)
+  are embedded with `go:embed` (mirrored at `skills/bossman/` for discoverability).
+- `bossman init` installs both to `.agents/skills/bossman/` and
+  `.claude/skills/bossman/` (preserving `references/commands.md`), and writes
+  `.bossman/session-start.sh` running
   `exec bossman prime --json`.
 - `AGENTS.md` gets a single pointer line to `bossman prime` and the skill.
 

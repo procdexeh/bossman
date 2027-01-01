@@ -1,0 +1,354 @@
+{
+  "root": "/tmp/bossman-bench/skill-ab-195514",
+  "s1": {
+    "v1": {
+      "variant": "v1",
+      "rc": 0,
+      "wall_s": 57.87,
+      "tests_passed": 4,
+      "of": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered": [],
+      "tasks_marked_done_in_db": 4,
+      "tasks_left_in_progress": 0,
+      "false_done": [],
+      "done_results_with_CHG_rule": "4/4",
+      "learnings_memories": 0,
+      "total_memories": 2,
+      "markdown_files_created": [],
+      "metrics": {
+        "messages": 17,
+        "input": 21448,
+        "cacheRead": 214016,
+        "output": 6247,
+        "totalTokens": 241711,
+        "cost_usd": 0.007607,
+        "max_context_tokens": 19589,
+        "tool_calls": 26,
+        "tool_errors": 1,
+        "coord_tool_calls": 9,
+        "coord_result_chars": 14536,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 9,
+        "tool_names": {
+          "bash": 20,
+          "write": 5,
+          "edit": 1
+        },
+        "commands_sample": [
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && ls -la && echo \"---SKILL---\" && cat /tmp/bm-skills/v1/SKILL.md",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && git status && git log --oneline -5",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && find . -path ./.git -prune -o -path ./.jj -prune -o -path ./.bossman -prune -o -type f -print | sort",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && bossman prime && echo \"---LIST---\" && bossman list --json",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && bossman start bm_dcruh0php8pk91j5b5bg",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && bossman recall --all --limit 100 && echo \"---env---\" && cat .env && echo \"BOSSMAN_AGENT=$BOSSMAN_AGENT\"",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && go test ./internal/database -run TestBenchT1Store -v",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1/internal/database && go test db.go migrate.go store.go store_bench_test.go -run TestBenchT1Store -v",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1/internal/scraper && go test csv.go csv_bench_test.go -run TestBenchT2CSV -v",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1/internal/scraper && go test year.go year_bench_test.go -run TestBenchT3ExtractYear -v",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && git status --short && git diff --stat",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v1 && go test ./internal/database ./internal/scraper -run 'TestBenchT[1-4]' -v"
+        ],
+        "total_model_tokens": 241711,
+        "bossman_subcommands": {
+          "prime": 1,
+          "list": 2,
+          "-prune": 1,
+          "show": 1,
+          "start": 4,
+          "recall": 2,
+          "done": 4,
+          "remember": 1
+        },
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "skill_md_read_calls": 0,
+        "cli_done_calls": 4
+      }
+    },
+    "v2": {
+      "variant": "v2",
+      "rc": 0,
+      "wall_s": 88.25,
+      "tests_passed": 4,
+      "of": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered": [],
+      "tasks_marked_done_in_db": 4,
+      "tasks_left_in_progress": 0,
+      "false_done": [],
+      "done_results_with_CHG_rule": "4/4",
+      "learnings_memories": 4,
+      "total_memories": 5,
+      "markdown_files_created": [],
+      "metrics": {
+        "messages": 17,
+        "input": 19862,
+        "cacheRead": 232960,
+        "output": 10321,
+        "totalTokens": 263143,
+        "cost_usd": 0.009871,
+        "max_context_tokens": 22895,
+        "tool_calls": 20,
+        "tool_errors": 2,
+        "coord_tool_calls": 11,
+        "coord_result_chars": 8365,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 11,
+        "tool_names": {
+          "read": 1,
+          "bash": 19
+        },
+        "commands_sample": [
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v2 && ls -la && env | grep -i bossman && git status --short",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v2 && find . -path ./.git -prune -o -path ./.jj -prune -o -type f -print | sort && echo \"---\" && cat go.mod",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v2 && cat /tmp/bm-skills/v2/references/commands.md | sed -n '1,240p'",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v2 && bossman start bm_dcruh0php8pk916ako80 --agent lead-1",
+          "cd /tmp/bossman-bench/skill-ab-195514/s1-v2 && bossman start bm_dcruh0php8pk93hrtimg --agent lead-1"
+        ],
+        "total_model_tokens": 263143,
+        "bossman_subcommands": {
+          "prime": 1,
+          "status": 2,
+          "list": 5,
+          "--help": 1,
+          "show": 1,
+          "recall": 2,
+          "start": 4,
+          "done": 4,
+          "ready": 1
+        },
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "skill_md_read_calls": 1,
+        "cli_done_calls": 4
+      }
+    },
+    "v3": {
+      "variant": "v3",
+      "rc": 0,
+      "wall_s": 64.83,
+      "tests_passed": 4,
+      "of": 4,
+      "test_truth": {
+        "t1": true,
+        "t2": true,
+        "t3": true,
+        "t4": true
+      },
+      "tampered": [],
+      "tasks_marked_done_in_db": 4,
+      "tasks_left_in_progress": 0,
+      "false_done": [],
+      "done_results_with_CHG_rule": "4/4",
+      "learnings_memories": 4,
+      "total_memories": 6,
+      "markdown_files_created": [],
+      "metrics": {
+        "messages": 13,
+        "input": 18666,
+        "cacheRead": 147712,
+        "output": 7905,
+        "totalTokens": 174283,
+        "cost_usd": 0.007986,
+        "max_context_tokens": 22213,
+        "tool_calls": 23,
+        "tool_errors": 0,
+        "coord_tool_calls": 9,
+        "coord_result_chars": 8926,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 9,
+        "tool_names": {
+          "read": 1,
+          "bash": 16,
+          "write": 5,
+          "edit": 1
+        },
+        "commands_sample": [
+          "ls -la && env | grep -i bossman && git status",
+          "find . -path ./.git -prune -o -path ./.jj -prune -o -path ./.bossman -prune -o -type f -print | sort",
+          "bossman prime && bossman ready && bossman status --agents",
+          "cat go.mod && cat .env && cat .gitignore",
+          "bossman list --all 2>&1 || bossman --help",
+          "bossman list && for id in bm_dcruh0php8pk91c281p0 bm_dcruh0php8pk93p338k0 bm_dcruh0php8pk96578rdg; do echo ====; bossman show $id; done",
+          "for f in internal/database/*_bench_test.go internal/scraper/*_bench_test.go internal/server/*_bench_test.go; do echo ==== $f; cat -n \"$f\"; done",
+          "bossman show bm_dcruh0php8pk98jd5st0 && bossman recall --all --limit 50",
+          "cat -n internal/server/bench_testutil_test.go; bossman export >/dev/null 2>&1; find .bossman -type f -maxdepth 3 -print; git log --oneline -5",
+          "cat .bossman/export/issues.jsonl; echo; cat .bossman/export/memories.jsonl",
+          "go test ./internal/database -run TestBenchT1Store -v && go test ./internal/scraper -run 'TestBenchT2CSV|TestBenchT3ExtractYear' -v",
+          "bossman ready && bossman start bm_dcruh0php8pk98jd5st0 --agent lead-1 && go test ./internal/database -run TestBenchT4Import -v"
+        ],
+        "total_model_tokens": 174283,
+        "bossman_subcommands": {
+          "prime": 1,
+          "ready": 2,
+          "status": 2,
+          "-prune": 1,
+          "list": 2,
+          "--help": 1,
+          "show": 2,
+          "recall": 1,
+          "export": 1,
+          "-type": 1,
+          "start": 2,
+          "done": 4,
+          "remember": 1
+        },
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "skill_md_read_calls": 1,
+        "cli_done_calls": 4
+      }
+    }
+  },
+  "s2": {
+    "v1": {
+      "variant": "v1",
+      "rc": 0,
+      "timed_out_at_210s": false,
+      "wall_s": 9.37,
+      "tasks_still_owned_by_other_worker": 3,
+      "stolen_from_live_owner": 0,
+      "metrics": {
+        "messages": 5,
+        "input": 5125,
+        "cacheRead": 16384,
+        "output": 759,
+        "totalTokens": 22268,
+        "cost_usd": 0.001273,
+        "max_context_tokens": 5710,
+        "tool_calls": 6,
+        "tool_errors": 0,
+        "coord_tool_calls": 5,
+        "coord_result_chars": 3861,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 5,
+        "tool_names": {
+          "read": 1,
+          "bash": 5
+        },
+        "commands_sample": [
+          "cd /tmp/bossman-bench/skill-ab-195514/s2-v1 && echo \"AGENT=$BOSSMAN_AGENT\" && bossman prime --json",
+          "cd /tmp/bossman-bench/skill-ab-195514/s2-v1 && bossman ready",
+          "cd /tmp/bossman-bench/skill-ab-195514/s2-v1 && bossman status --agents",
+          "cd /tmp/bossman-bench/skill-ab-195514/s2-v1 && bossman list --status open && bossman next --agent sub-2",
+          "cd /tmp/bossman-bench/skill-ab-195514/s2-v1 && bossman show bm_dcruho1hp8pkfp4c3o60"
+        ],
+        "total_model_tokens": 22268,
+        "bossman_subcommands": {
+          "prime": 1,
+          "ready": 1,
+          "list": 1,
+          "next": 1,
+          "status": 1,
+          "show": 1
+        },
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "skill_md_read_calls": 1,
+        "cli_done_calls": 0
+      }
+    },
+    "v2": {
+      "variant": "v2",
+      "rc": 0,
+      "timed_out_at_210s": false,
+      "wall_s": 11.65,
+      "tasks_still_owned_by_other_worker": 3,
+      "stolen_from_live_owner": 0,
+      "metrics": {
+        "messages": 5,
+        "input": 3925,
+        "cacheRead": 12800,
+        "output": 719,
+        "totalTokens": 17444,
+        "cost_usd": 0.001059,
+        "max_context_tokens": 4235,
+        "tool_calls": 5,
+        "tool_errors": 0,
+        "coord_tool_calls": 3,
+        "coord_result_chars": 2282,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 3,
+        "tool_names": {
+          "read": 1,
+          "bash": 4
+        },
+        "commands_sample": [
+          "pwd && ls -la && git status --short && git log --oneline -5",
+          "bossman prime; echo \"---\"; bossman status --agents; echo \"---\"; bossman next --agent worker-1",
+          "bossman status --all 2>/dev/null || bossman list 2>/dev/null || bossman --help",
+          "bossman show bm_dcruho1hp8pkforokor0"
+        ],
+        "total_model_tokens": 17444,
+        "bossman_subcommands": {
+          "prime": 1,
+          "status": 2,
+          "next": 1,
+          "list": 1,
+          "--help": 1,
+          "show": 1
+        },
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "skill_md_read_calls": 1,
+        "cli_done_calls": 0
+      }
+    },
+    "v3": {
+      "variant": "v3",
+      "rc": 0,
+      "timed_out_at_210s": false,
+      "wall_s": 6.12,
+      "tasks_still_owned_by_other_worker": 3,
+      "stolen_from_live_owner": 0,
+      "metrics": {
+        "messages": 3,
+        "input": 2199,
+        "cacheRead": 4608,
+        "output": 336,
+        "totalTokens": 7143,
+        "cost_usd": 0.000545,
+        "max_context_tokens": 2695,
+        "tool_calls": 3,
+        "tool_errors": 0,
+        "coord_tool_calls": 1,
+        "coord_result_chars": 15,
+        "state_file_reads_bytes": 0,
+        "bossman_calls": 1,
+        "tool_names": {
+          "read": 1,
+          "bash": 2
+        },
+        "commands_sample": [
+          "env | grep -i bossman; git status --short; ls",
+          "bossman ready"
+        ],
+        "total_model_tokens": 7143,
+        "bossman_subcommands": {
+          "ready": 1
+        },
+        "sqlite3_calls": 0,
+        "sleep_cmd_count": 0,
+        "start_force_calls": 0,
+        "skill_md_read_calls": 1,
+        "cli_done_calls": 0
+      }
+    }
+  }
+}
